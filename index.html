@@ -312,6 +312,11 @@
                         </button>
                     </div>
 
+                    <!-- ปุ่มล้างข้อมูลทั้งหมดเพื่ออัปโหลดใหม่ -->
+                    <button onclick="openClearAllModal()" class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-trash-can"></i> ล้างข้อมูลทั้งหมด (เพื่ออัปโหลดไฟล์ใหม่)
+                    </button>
+
                     <hr class="border-slate-200">
 
                     <div class="flex items-center justify-between">
@@ -905,6 +910,30 @@
         </div>
     </div>
 
+    <!-- Modal ยืนยันการล้างข้อมูลตารางสอบทั้งหมด -->
+    <div id="modal-clear-all" class="no-print fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-broom"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">ล้างข้อมูลตารางสอบทั้งหมด</h3>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                        ระบบจะลบข้อมูลระดับชั้น ห้องเรียน วันสอบ และรายวิชาทั้งหมดในหน้าปัจจุบัน เพื่อเตรียมพร้อมสำหรับอัปโหลดไฟล์ Excel ชุดใหม่ (คลังข้อมูลรายเทอม/ปีที่บันทึกไว้จะไม่ถูกลบ)
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2 pt-1">
+                <button onclick="closeClearAllModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium transition">ยกเลิก</button>
+                <button onclick="confirmClearAllData(false)" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition">ล้างข้อมูลทั้งหมด</button>
+                <button onclick="confirmClearAllData(true)" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition">
+                    <i class="fa-solid fa-file-arrow-up mr-1"></i>ล้างและอัปโหลดใหม่ทันที
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast แจ้งเตือน -->
     <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -917,6 +946,9 @@
 
         // ลิงก์ Google Apps Script Web App URL ที่เชื่อมต่อไว้พร้อมใช้งาน
         const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbz63qzlvCzcjU7NfbfQkM217Nt5X6Iaz0gsXLfQHPIrEs3DrMVO_YDnebXQB2YmEhmCZg/exec';
+
+        const ADMIN_USERNAME = 'krunoon';
+        const ADMIN_PASSWORD = 'krunoonadmin';
 
         const GRADE_THEMES = {
             1: { bg: '#fff1f5', light: '#fbcfe8', border: '#f472b6', accent: '#ec4899', text: '#831843', badgeBg: '#fce7f3', emoji: '🌸' },
@@ -981,6 +1013,46 @@
             signReturn: 11.5
         };
 
+        const DEFAULT_CONFIG = {
+            schoolName: 'โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ ฯ',
+            examTitle: 'แบบลงลายมือชื่อรับ - ส่งข้อสอบปลายภาค',
+            termYear: 'ภาคเรียนที่ 2 ปีการศึกษา 2568',
+            academicYear: '2568',
+            academicTerm: 'ภาคเรียนที่ 2',
+            examPeriod: 'สอบปลายภาค',
+            coverTitle: 'แฟ้มใบเซ็นรับ - ส่งข้อสอบ',
+            signatoryName: '(นางสาววิชาการ ดีเยี่ยม)',
+            signatoryRole: 'หัวหน้างานวัดและประเมินผล',
+            footerNote: 'หมายเหตุ: กรุณาตรวจสอบจำนวนข้อสอบและกระดาษคำตอบให้ครบถ้วนก่อนลงลายมือชื่อทุกครั้ง',
+            logoDataUrl: '',
+            appName: 'ระบบใบเซ็นรับ-ส่งข้อสอบ',
+            appIconDataUrl: '',
+            webThemeId: 'indigo',
+            coverTheme: 'pastel',
+            coverColorMode: 'per_grade',
+            uniformCoverColor: '#ec4899',
+            gradeCoverColors: {},
+            orientation: 'portrait',
+            showCover: true,
+            showTime: true,
+            showRoom: false,
+            showTeacher: true,
+            showSignDots: true,
+            splitMode: 'room_day',
+            sortOrder: 'room_then_day',
+            fontFamily: "'Sarabun', sans-serif",
+            coverFontFamily: "'Mali', cursive",
+            tableFontSize: 13,
+            headerFontSize: 18,
+            rowPadding: 12,
+            cellPadX: 6,
+            coverScale: 100,
+            margins: { top: 12, right: 10, bottom: 12, left: 10 },
+            colWidths: { ...DEFAULT_COL_WIDTHS },
+            customColumns: [],
+            pageOverrides: {}
+        };
+
         const state = {
             data: JSON.parse(JSON.stringify(INITIAL_DATA)),
             editGradeIdx: 0,
@@ -997,45 +1069,7 @@
             archives: [],
             pendingDeleteArchiveId: null,
             gasWebAppUrl: DEFAULT_GAS_WEBAPP_URL,
-            config: {
-                schoolName: 'โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ ฯ',
-                examTitle: 'แบบลงลายมือชื่อรับ - ส่งข้อสอบปลายภาค',
-                termYear: 'ภาคเรียนที่ 2 ปีการศึกษา 2568',
-                academicYear: '2568',
-                academicTerm: 'ภาคเรียนที่ 2',
-                examPeriod: 'สอบปลายภาค',
-                coverTitle: 'แฟ้มใบเซ็นรับ - ส่งข้อสอบ',
-                signatoryName: '(นางสาววิชาการ ดีเยี่ยม)',
-                signatoryRole: 'หัวหน้างานวัดและประเมินผล',
-                footerNote: 'หมายเหตุ: กรุณาตรวจสอบจำนวนข้อสอบและกระดาษคำตอบให้ครบถ้วนก่อนลงลายมือชื่อทุกครั้ง',
-                logoDataUrl: '',
-                appName: 'ระบบใบเซ็นรับ-ส่งข้อสอบ',
-                appIconDataUrl: '',
-                webThemeId: 'indigo',
-                coverTheme: 'pastel',
-                coverColorMode: 'per_grade',
-                uniformCoverColor: '#ec4899',
-                gradeCoverColors: {},
-                orientation: 'portrait',
-                showCover: true,
-                showTime: true,
-                showRoom: false,
-                showTeacher: true,
-                showSignDots: true,
-                splitMode: 'room_day',
-                sortOrder: 'room_then_day',
-                fontFamily: "'Sarabun', sans-serif",
-                coverFontFamily: "'Mali', cursive",
-                tableFontSize: 13,
-                headerFontSize: 18,
-                rowPadding: 12,
-                cellPadX: 6,
-                coverScale: 100,
-                margins: { top: 12, right: 10, bottom: 12, left: 10 },
-                colWidths: { ...DEFAULT_COL_WIDTHS },
-                customColumns: [],
-                pageOverrides: {}
-            }
+            config: JSON.parse(JSON.stringify(DEFAULT_CONFIG))
         };
 
         // ==================== Utilities ====================
@@ -1047,12 +1081,16 @@
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
+            if (!container) return;
             const colors = {
                 success: 'bg-emerald-600 text-white',
                 error: 'bg-rose-600 text-white',
@@ -1099,6 +1137,14 @@
             return match ? parseInt(match[0], 10) : 1;
         }
 
+        function normalizeGradeName(raw) {
+            const text = String(raw || '').trim();
+            if (!text) return 'ชั้นมัธยมศึกษาปีที่ 1';
+            const m = text.match(/[1-6]/);
+            if (m) return `ชั้นมัธยมศึกษาปีที่ ${m[0]}`;
+            return text;
+        }
+
         function getThemeForGrade(gradeText) {
             const num = extractGradeNumber(gradeText);
             const base = GRADE_THEMES[num] || GRADE_THEMES[1];
@@ -1112,210 +1158,210 @@
             return base;
         }
 
-        function normalizeGradeName(raw) {
-            const num = extractGradeNumber(raw);
-            return `ชั้นมัธยมศึกษาปีที่ ${num}`;
+        function mergeConfigWithDefaults(cfg) {
+            const base = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+            if (!cfg || typeof cfg !== 'object') return base;
+            return {
+                ...base,
+                ...cfg,
+                margins: { ...base.margins, ...(cfg.margins || {}) },
+                colWidths: { ...base.colWidths, ...(cfg.colWidths || {}) },
+                gradeCoverColors: { ...(cfg.gradeCoverColors || {}) },
+                customColumns: Array.isArray(cfg.customColumns) ? cfg.customColumns : [],
+                pageOverrides: (cfg.pageOverrides && typeof cfg.pageOverrides === 'object') ? cfg.pageOverrides : {}
+            };
         }
+
+        // ==================== Local Cache & Google Sheets Sync ====================
 
         function saveLocalCache() {
             try {
-                localStorage.setItem(STORAGE_LATEST_KEY, JSON.stringify({ data: state.data, config: state.config }));
+                localStorage.setItem(STORAGE_LATEST_KEY, JSON.stringify({
+                    data: state.data,
+                    config: state.config,
+                    savedAt: new Date().toISOString()
+                }));
                 localStorage.setItem(STORAGE_ARCHIVES_KEY, JSON.stringify(state.archives || []));
-            } catch (e) { /* ignore quota errors */ }
+            } catch (err) {
+                console.warn('ไม่สามารถบันทึกลง LocalStorage:', err);
+            }
         }
 
         function loadLocalCache() {
             try {
                 const savedUrl = localStorage.getItem(STORAGE_GAS_URL_KEY);
-                state.gasWebAppUrl = (savedUrl && savedUrl.trim()) ? savedUrl.trim() : DEFAULT_GAS_WEBAPP_URL;
-                const savedLatest = localStorage.getItem(STORAGE_LATEST_KEY);
-                if (savedLatest) {
-                    const parsed = JSON.parse(savedLatest);
-                    if (Array.isArray(parsed.data) && parsed.data.length) state.data = parsed.data;
-                    if (parsed.config) state.config = { ...state.config, ...parsed.config };
+                if (savedUrl && savedUrl.trim()) {
+                    state.gasWebAppUrl = savedUrl.trim();
+                } else {
+                    state.gasWebAppUrl = DEFAULT_GAS_WEBAPP_URL;
                 }
-                const savedArchives = localStorage.getItem(STORAGE_ARCHIVES_KEY);
-                if (savedArchives) {
-                    const arr = JSON.parse(savedArchives);
-                    if (Array.isArray(arr)) state.archives = arr;
+
+                const latestRaw = localStorage.getItem(STORAGE_LATEST_KEY);
+                if (latestRaw) {
+                    const parsed = JSON.parse(latestRaw);
+                    if (Array.isArray(parsed.data)) state.data = parsed.data;
+                    if (parsed.config) state.config = mergeConfigWithDefaults(parsed.config);
                 }
-            } catch (e) { /* ignore */ }
+
+                const archivesRaw = localStorage.getItem(STORAGE_ARCHIVES_KEY);
+                if (archivesRaw) {
+                    const parsedArc = JSON.parse(archivesRaw);
+                    if (Array.isArray(parsedArc)) state.archives = parsedArc;
+                }
+            } catch (err) {
+                console.warn('โหลด LocalStorage ไม่สำเร็จ:', err);
+            }
         }
 
-        // ==================== เชื่อมต่อ Google Sheets (Apps Script) ====================
-
-        function setSyncStatus(text, isOk = true) {
+        function setCloudStatus(text, isBusy = false) {
             const el = document.getElementById('cloud-sync-status');
             if (!el) return;
             el.textContent = text;
-            el.className = isOk
-                ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+            el.className = isBusy
+                ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200'
+                : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200';
         }
 
-        function updateGoogleSheetsModeUI() {
+        function updateGasUiStatus() {
             const badge = document.getElementById('gs-mode-badge');
-            const inputWrap = document.getElementById('gs-url-input-wrap');
             const urlInput = document.getElementById('gs-webapp-url-input');
+            if (urlInput) urlInput.value = state.gasWebAppUrl || DEFAULT_GAS_WEBAPP_URL;
+            if (!badge) return;
             if (isInsideAppsScript()) {
-                if (badge) badge.textContent = 'เชื่อมต่อ Apps Script โดยตรง';
-                if (inputWrap) inputWrap.classList.add('hidden');
+                badge.textContent = 'เชื่อมต่อ Apps Script โดยตรง';
+            } else if (state.gasWebAppUrl) {
+                badge.textContent = 'เชื่อมต่อผ่าน Web App URL';
             } else {
-                if (badge) badge.textContent = state.gasWebAppUrl ? 'เชื่อมผ่าน Web App URL' : 'โหมดออฟไลน์ (Local)';
-                if (inputWrap) inputWrap.classList.remove('hidden');
-                if (urlInput) urlInput.value = state.gasWebAppUrl || '';
+                badge.textContent = 'โหมดออฟไลน์ (Local)';
             }
         }
 
         function saveGasWebAppUrl() {
-            const val = (document.getElementById('gs-webapp-url-input').value || '').trim();
-            state.gasWebAppUrl = val;
-            try { localStorage.setItem(STORAGE_GAS_URL_KEY, val); } catch (e) {}
-            updateGoogleSheetsModeUI();
-            if (val) {
-                syncFromGoogleSheets();
-            } else {
-                showToast('ล้างลิงก์ Web App URL แล้ว (ใช้โหมดเก็บในเครื่อง)', 'info');
+            const inp = document.getElementById('gs-webapp-url-input');
+            const url = (inp ? inp.value : '').trim();
+            state.gasWebAppUrl = url || DEFAULT_GAS_WEBAPP_URL;
+            try {
+                localStorage.setItem(STORAGE_GAS_URL_KEY, state.gasWebAppUrl);
+            } catch (e) {}
+            updateGasUiStatus();
+            syncFromGoogleSheets();
+        }
+
+        function applyCloudInitResult(res) {
+            if (!res || !res.ok) {
+                setCloudStatus('ซิงค์ไม่สำเร็จ');
+                return;
             }
+            if (res.latest) {
+                if (Array.isArray(res.latest.data)) state.data = res.latest.data;
+                if (res.latest.config) state.config = mergeConfigWithDefaults(res.latest.config);
+            }
+            if (Array.isArray(res.archives)) {
+                state.archives = res.archives;
+            }
+            saveLocalCache();
+            syncConfigInputs();
+            applyWebTheme();
+            applyAppIdentity();
+            renderAll();
+            setCloudStatus('ซิงค์ชีตล่าสุดแล้ว');
         }
 
         async function syncFromGoogleSheets() {
-            setSyncStatus('กำลังซิงค์...', false);
+            setCloudStatus('กำลังดึงข้อมูลจากชีต...', true);
             if (isInsideAppsScript()) {
                 google.script.run
                     .withSuccessHandler(res => {
-                        if (res && res.ok) {
-                            applyCloudInitResult(res);
-                            setSyncStatus('เชื่อมต่อ Google Sheets แล้ว', true);
-                        } else {
-                            setSyncStatus('ซิงค์ไม่สำเร็จ', false);
-                        }
+                        applyCloudInitResult(res);
+                        showToast('ดึงข้อมูลล่าสุดจาก Google Sheets แล้ว', 'success');
                     })
-                    .withFailureHandler(() => {
-                        setSyncStatus('เชื่อมต่อไม่สำเร็จ', false);
+                    .withFailureHandler(err => {
+                        setCloudStatus('เชื่อมต่อชีตไม่สำเร็จ');
+                        console.error(err);
                     })
                     .apiGetInitialData();
                 return;
             }
 
-            if (!state.gasWebAppUrl) {
-                setSyncStatus('บันทึกในเครื่อง (Local)', true);
+            const url = (state.gasWebAppUrl || DEFAULT_GAS_WEBAPP_URL).trim();
+            if (!url) {
+                setCloudStatus('โหมดออฟไลน์');
                 return;
             }
-
             try {
-                const sep = state.gasWebAppUrl.includes('?') ? '&' : '?';
-                const resp = await fetch(`${state.gasWebAppUrl}${sep}action=init`, {
-                    method: 'GET',
-                    redirect: 'follow'
-                });
-                const res = await resp.json();
-                if (res && res.ok) {
-                    applyCloudInitResult(res);
-                    setSyncStatus('เชื่อมต่อ Google Sheets แล้ว', true);
-                } else {
-                    setSyncStatus('ซิงค์ไม่สำเร็จ', false);
-                    showToast(res ? res.error : 'ไม่สามารถดึงข้อมูลจากชีตได้', 'warning');
-                }
+                const sep = url.includes('?') ? '&' : '?';
+                const resp = await fetch(`${url}${sep}action=init`, { method: 'GET' });
+                const json = await resp.json();
+                applyCloudInitResult(json);
             } catch (err) {
-                setSyncStatus('เชื่อมต่อไม่สำเร็จ', false);
-                console.error('Sync error:', err);
+                console.warn('ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ (ใช้ข้อมูล Local):', err);
+                setCloudStatus('ใช้ข้อมูลในเครื่อง');
             }
         }
 
-        function applyCloudInitResult(res) {
-            let changed = false;
-            if (res.latest && typeof res.latest === 'object') {
-                if (Array.isArray(res.latest.data) && res.latest.data.length > 0) {
-                    state.data = res.latest.data;
-                    changed = true;
-                }
-                if (res.latest.config && typeof res.latest.config === 'object') {
-                    state.config = {
-                        ...state.config,
-                        ...res.latest.config,
-                        margins: { ...state.config.margins, ...(res.latest.config.margins || {}) },
-                        colWidths: { ...DEFAULT_COL_WIDTHS, ...(res.latest.config.colWidths || {}) }
-                    };
-                    changed = true;
-                }
+        async function callGasPost(bodyObj) {
+            if (isInsideAppsScript()) {
+                return new Promise((resolve, reject) => {
+                    const runner = google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject);
+                    if (bodyObj.action === 'publishLatest') {
+                        runner.apiPublishLatest(bodyObj.auth, bodyObj.payload);
+                    } else if (bodyObj.action === 'saveArchive') {
+                        runner.apiSaveArchive(bodyObj.auth, bodyObj.archiveItem);
+                    } else if (bodyObj.action === 'deleteArchive') {
+                        runner.apiDeleteArchive(bodyObj.auth, bodyObj.archiveId);
+                    } else {
+                        reject(new Error('Unknown action'));
+                    }
+                });
             }
-            if (Array.isArray(res.archives)) {
-                state.archives = res.archives;
-                changed = true;
-            }
-            if (changed) {
-                saveLocalCache();
-                applyWebTheme();
-                applyAppIdentity();
-                updatePageOrientationCSS();
-                syncConfigInputs();
-                renderAll();
-            }
+
+            const url = (state.gasWebAppUrl || DEFAULT_GAS_WEBAPP_URL).trim();
+            if (!url) throw new Error('ยังไม่ได้ตั้งค่า Web App URL');
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(bodyObj)
+            });
+            return await resp.json();
         }
 
         async function publishLatestToSheets() {
-            if (!state.isAdmin) return showToast('กรุณาเข้าสู่ระบบแอดมินก่อน', 'warning');
-            const auth = { user: state.adminUser, pass: state.adminPass };
-            const payload = {
-                data: JSON.parse(JSON.stringify(state.data)),
-                config: JSON.parse(JSON.stringify(state.config))
-            };
+            if (!state.isAdmin) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนเผยแพร่', 'warning');
+                return;
+            }
+            setCloudStatus('กำลังเผยแพร่ขึ้นชีต...', true);
             saveLocalCache();
-            setSyncStatus('กำลังเผยแพร่...', false);
-
-            if (isInsideAppsScript()) {
-                google.script.run
-                    .withSuccessHandler(res => {
-                        if (res && res.ok) {
-                            setSyncStatus('เผยแพร่ขึ้นชีตแล้ว', true);
-                            showToast('เผยแพร่ข้อมูลขึ้น Google Sheets เรียบร้อยแล้ว!', 'success');
-                        } else {
-                            setSyncStatus('เผยแพร่ไม่สำเร็จ', false);
-                            showToast(res ? res.error : 'เผยแพร่ไม่สำเร็จ', 'error');
-                        }
-                    })
-                    .withFailureHandler(err => {
-                        setSyncStatus('เชื่อมต่อไม่สำเร็จ', false);
-                        showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
-                    })
-                    .apiPublishLatest(auth, payload);
-                return;
-            }
-
-            if (!state.gasWebAppUrl) {
-                setSyncStatus('บันทึกในเครื่อง (Local)', true);
-                showToast('บันทึกข้อมูลในเครื่องแล้ว (ยังไม่ได้ตั้งค่าลิงก์ Google Sheets)', 'info');
-                return;
-            }
-
             try {
-                const resp = await fetch(state.gasWebAppUrl, {
-                    method: 'POST',
-                    redirect: 'follow',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: 'publishLatest', auth, payload })
+                const res = await callGasPost({
+                    action: 'publishLatest',
+                    auth: { user: state.adminUser, pass: state.adminPass },
+                    payload: { data: state.data, config: state.config }
                 });
-                const res = await resp.json();
                 if (res && res.ok) {
-                    setSyncStatus('เผยแพร่ขึ้นชีตแล้ว', true);
-                    showToast('เผยแพร่ข้อมูลขึ้น Google Sheets เรียบร้อยแล้ว!', 'success');
+                    setCloudStatus('เผยแพร่สำเร็จ');
+                    showToast('เผยแพร่ข้อมูลล่าสุดขึ้น Google Sheets เรียบร้อยแล้ว', 'success');
                 } else {
-                    setSyncStatus('เผยแพร่ไม่สำเร็จ', false);
-                    showToast(res ? res.error : 'เผยแพร่ไม่สำเร็จ', 'error');
+                    setCloudStatus('เผยแพร่ไม่สำเร็จ');
+                    showToast((res && res.error) || 'เผยแพร่ข้อมูลไม่สำเร็จ', 'error');
                 }
             } catch (err) {
-                setSyncStatus('เชื่อมต่อไม่สำเร็จ', false);
-                showToast('ไม่สามารถส่งข้อมูลไป Google Sheets ได้: ' + err.message, 'error');
+                console.error(err);
+                setCloudStatus('บันทึกในเครื่องแล้ว');
+                showToast('บันทึกในเครื่องแล้ว (ไม่สามารถส่งขึ้นชีตได้ในขณะนี้)', 'warning');
             }
         }
 
-        // ==================== ระบบเข้าสู่ระบบแอดมิน (krunoon) ====================
+        // ==================== ระบบแอดมิน ====================
 
         function openAdminLoginModal() {
-            document.getElementById('admin-login-error').classList.add('hidden');
             document.getElementById('admin-username-input').value = '';
             document.getElementById('admin-password-input').value = '';
+            const errEl = document.getElementById('admin-login-error');
+            errEl.classList.add('hidden');
+            errEl.textContent = '';
             document.getElementById('modal-admin-login').classList.remove('hidden');
             setTimeout(() => document.getElementById('admin-username-input').focus(), 50);
         }
@@ -1325,17 +1371,18 @@
         }
 
         function submitAdminLogin() {
-            const user = (document.getElementById('admin-username-input').value || '').trim();
-            const pass = (document.getElementById('admin-password-input').value || '').trim();
+            const u = (document.getElementById('admin-username-input').value || '').trim();
+            const p = (document.getElementById('admin-password-input').value || '').trim();
             const errEl = document.getElementById('admin-login-error');
-            if (user === 'krunoon' && pass === 'krunoonadmin') {
+
+            if (u === ADMIN_USERNAME && p === ADMIN_PASSWORD) {
                 state.isAdmin = true;
-                state.adminUser = user;
-                state.adminPass = pass;
+                state.adminUser = u;
+                state.adminPass = p;
                 closeAdminLoginModal();
-                updateAdminUI();
+                applyAdminUi();
                 renderAll();
-                showToast('เข้าสู่ระบบแอดมิน krunoon สำเร็จ', 'success');
+                showToast('เข้าสู่ระบบแอดมิน (krunoon) สำเร็จ', 'success');
             } else {
                 errEl.textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
                 errEl.classList.remove('hidden');
@@ -1346,34 +1393,35 @@
             state.isAdmin = false;
             state.adminUser = '';
             state.adminPass = '';
-            state.resizeScope = 'all';
-            updateAdminUI();
-            renderAll();
+            state.selectedPageKey = '';
+            state.selectedPageLabel = '';
+            applyAdminUi();
+            renderPreview();
             showToast('ออกจากระบบแอดมินแล้ว (เข้าสู่โหมดผู้ชม)', 'info');
         }
 
-        function updateAdminUI() {
+        function applyAdminUi() {
             const btnLogin = document.getElementById('btn-admin-login');
             const badge = document.getElementById('admin-status-badge');
             const sidebar = document.getElementById('sidebar-panel');
-            const btnToggle = document.getElementById('btn-toggle-sidebar');
-
-            btnLogin.classList.toggle('hidden', state.isAdmin);
-            badge.classList.toggle('hidden', !state.isAdmin);
-            badge.classList.toggle('inline-flex', state.isAdmin);
+            const mobileBtn = document.getElementById('btn-toggle-sidebar');
 
             if (state.isAdmin) {
+                btnLogin.classList.add('hidden');
+                badge.classList.remove('hidden');
+                badge.classList.add('inline-flex');
                 sidebar.classList.remove('hidden');
                 sidebar.classList.add('flex');
-                btnToggle.classList.remove('hidden');
-                btnToggle.classList.add('inline-flex');
+                if (mobileBtn) mobileBtn.classList.remove('hidden');
             } else {
+                btnLogin.classList.remove('hidden');
+                badge.classList.add('hidden');
+                badge.classList.remove('inline-flex');
                 sidebar.classList.add('hidden');
                 sidebar.classList.remove('flex');
-                btnToggle.classList.add('hidden');
-                btnToggle.classList.remove('inline-flex');
+                if (mobileBtn) mobileBtn.classList.add('hidden');
             }
-            setTimeout(updatePreviewZoom, 60);
+            setTimeout(updatePreviewZoom, 50);
         }
 
         function toggleMobileSidebar() {
@@ -1381,269 +1429,186 @@
             const sidebar = document.getElementById('sidebar-panel');
             sidebar.classList.toggle('hidden');
             sidebar.classList.toggle('flex');
-            setTimeout(updatePreviewZoom, 60);
+            setTimeout(updatePreviewZoom, 50);
         }
 
         function switchTab(tabName) {
             ['data', 'cover', 'font', 'archive'].forEach(t => {
-                const el = document.getElementById(`tab-${t}`);
+                const panel = document.getElementById(`tab-${t}`);
                 const btn = document.getElementById(`tab-btn-${t}`);
-                if (el) el.classList.toggle('hidden', t !== tabName);
-                if (btn) {
-                    if (t === tabName) {
-                        btn.className = 'tab-btn py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 bg-white text-indigo-600 shadow-sm transition';
-                    } else {
-                        btn.className = 'tab-btn py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70 transition';
-                    }
+                if (!panel || !btn) return;
+                if (t === tabName) {
+                    panel.classList.remove('hidden');
+                    btn.className = 'tab-btn py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 bg-white text-indigo-600 shadow-sm transition';
+                } else {
+                    panel.classList.add('hidden');
+                    btn.className = 'tab-btn py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70 transition';
                 }
             });
             if (tabName === 'font') renderLayoutControls();
+            if (tabName === 'archive') renderArchiveList();
             if (tabName === 'cover') renderColorPalettes();
-            if (tabName === 'archive') {
-                updateGoogleSheetsModeUI();
-                renderArchiveList();
-            }
-        }
-
-        // ==================== คลังข้อมูลรายเทอม / รายปี ====================
-
-        function updateArchiveMeta(key, val) {
-            state.config[key] = val;
-            state.config.termYear = `${state.config.academicTerm} ปีการศึกษา ${state.config.academicYear}`;
-            const termYearInput = document.getElementById('cfg-term-year');
-            if (termYearInput) termYearInput.value = state.config.termYear;
-            saveLocalCache();
-            renderPreview();
-        }
-
-        function quickSaveArchive() {
-            switchTab('archive');
-            saveCurrentTermArchive();
-        }
-
-        async function saveCurrentTermArchive() {
-            if (!state.isAdmin) return showToast('กรุณาเข้าสู่ระบบแอดมินก่อน', 'warning');
-            const year = (document.getElementById('archive-year-input').value || state.config.academicYear || '2568').trim();
-            const term = document.getElementById('archive-term-select').value || state.config.academicTerm || 'ภาคเรียนที่ 2';
-            const period = document.getElementById('archive-period-select').value || state.config.examPeriod || 'สอบปลายภาค';
-            const note = (document.getElementById('archive-note-input').value || '').trim();
-
-            let totalRooms = 0;
-            state.data.forEach(g => { totalRooms += (g.rooms && g.rooms.length) ? g.rooms.length : 1; });
-
-            const archiveItem = {
-                id: `arc_${year}_${term}_${period}`.replace(/\s+/g, '_'),
-                academicYear: year,
-                academicTerm: term,
-                examPeriod: period,
-                note: note,
-                savedAt: new Date().toISOString(),
-                savedBy: state.adminUser,
-                gradeCount: state.data.length,
-                roomCount: totalRooms,
-                data: JSON.parse(JSON.stringify(state.data)),
-                config: JSON.parse(JSON.stringify(state.config))
-            };
-
-            // อัปเดตใน state และ localStorage ก่อน
-            const idx = state.archives.findIndex(a => a.id === archiveItem.id);
-            if (idx >= 0) state.archives[idx] = archiveItem;
-            else state.archives.unshift(archiveItem);
-            saveLocalCache();
-            renderArchiveList();
-
-            const auth = { user: state.adminUser, pass: state.adminPass };
-            if (isInsideAppsScript()) {
-                setSyncStatus('กำลังบันทึกคลัง...', false);
-                google.script.run
-                    .withSuccessHandler(res => {
-                        if (res && res.ok) {
-                            if (Array.isArray(res.archives)) state.archives = res.archives;
-                            saveLocalCache();
-                            renderArchiveList();
-                            setSyncStatus('บันทึกคลังลงชีตแล้ว', true);
-                            showToast(`บันทึกคลัง ${term}/${year} (${period}) ลง Google Sheets สำเร็จ`, 'success');
-                        } else {
-                            setSyncStatus('บันทึกไม่สำเร็จ', false);
-                            showToast(res ? res.error : 'บันทึกไม่สำเร็จ', 'error');
-                        }
-                    })
-                    .withFailureHandler(err => {
-                        setSyncStatus('ผิดพลาด', false);
-                        showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
-                    })
-                    .apiSaveArchive(auth, archiveItem);
-                return;
-            }
-
-            if (state.gasWebAppUrl) {
-                try {
-                    setSyncStatus('กำลังบันทึกคลัง...', false);
-                    const resp = await fetch(state.gasWebAppUrl, {
-                        method: 'POST',
-                        redirect: 'follow',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'saveArchive', auth, archiveItem })
-                    });
-                    const res = await resp.json();
-                    if (res && res.ok) {
-                        if (Array.isArray(res.archives)) state.archives = res.archives;
-                        saveLocalCache();
-                        renderArchiveList();
-                        setSyncStatus('บันทึกคลังลงชีตแล้ว', true);
-                        showToast(`บันทึกคลัง ${term}/${year} ลง Google Sheets สำเร็จ`, 'success');
-                        return;
-                    } else {
-                        setSyncStatus('บันทึกไม่สำเร็จ', false);
-                        showToast(res ? res.error : 'บันทึกคลังไม่สำเร็จ', 'error');
-                        return;
-                    }
-                } catch (err) {
-                    setSyncStatus('บันทึกเฉพาะเครื่อง', false);
-                }
-            }
-            showToast(`บันทึกคลัง ${term}/${year} (${period}) เรียบร้อยแล้ว`, 'success');
-        }
-
-        function renderArchiveList() {
-            const container = document.getElementById('archive-list-container');
-            const yearSelect = document.getElementById('archive-filter-year');
-            const termSelect = document.getElementById('archive-filter-term');
-            if (!container) return;
-
-            const currentYearFilter = yearSelect ? yearSelect.value : 'ALL';
-            const currentTermFilter = termSelect ? termSelect.value : 'ALL';
-
-            const years = [...new Set((state.archives || []).map(a => a.academicYear).filter(Boolean))].sort().reverse();
-            if (yearSelect) {
-                yearSelect.innerHTML = '<option value="ALL">ทุกปี</option>' +
-                    years.map(y => `<option value="${escapeHtml(y)}" ${y === currentYearFilter ? 'selected' : ''}>ปี ${escapeHtml(y)}</option>`).join('');
-            }
-
-            const filtered = (state.archives || []).filter(a => {
-                if (currentYearFilter !== 'ALL' && a.academicYear !== currentYearFilter) return false;
-                if (currentTermFilter !== 'ALL' && a.academicTerm !== currentTermFilter) return false;
-                return true;
-            });
-
-            if (filtered.length === 0) {
-                container.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">ยังไม่มีคลังข้อมูลที่บันทึกไว้</div>`;
-                return;
-            }
-
-            container.innerHTML = filtered.map(a => {
-                const dt = a.savedAt ? new Date(a.savedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-';
-                return `
-                    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-1.5">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="text-xs font-bold text-indigo-800">${escapeHtml(a.academicTerm)} / ${escapeHtml(a.academicYear)} <span class="text-pink-600">(${escapeHtml(a.examPeriod)})</span></div>
-                                <div class="text-[11px] text-slate-500">ทั้งหมด ${a.gradeCount || 0} ระดับชั้น • ${a.roomCount || 0} ห้อง • บันทึกเมื่อ ${escapeHtml(dt)}</div>
-                                ${a.note ? `<div class="text-[11px] text-slate-600 italic mt-0.5">"${escapeHtml(a.note)}"</div>` : ''}
-                            </div>
-                        </div>
-                        <div class="flex gap-1.5 pt-1">
-                            <button onclick="loadArchiveById('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition">
-                                <i class="fa-solid fa-folder-open mr-1"></i>เปิดใช้งาน
-                            </button>
-                            <button onclick="openDeleteArchiveModal('${escapeHtml(a.id)}')" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold transition">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function loadArchiveById(id) {
-            const item = (state.archives || []).find(a => a.id === id);
-            if (!item) return;
-            state.data = JSON.parse(JSON.stringify(item.data || INITIAL_DATA));
-            state.config = {
-                ...state.config,
-                ...(item.config || {}),
-                margins: { ...state.config.margins, ...((item.config && item.config.margins) || {}) },
-                colWidths: { ...DEFAULT_COL_WIDTHS, ...((item.config && item.config.colWidths) || {}) }
-            };
-            state.editGradeIdx = 0;
-            state.editDayIdx = 0;
-            state.filterGrade = 'ALL';
-            state.filterDay = 'ALL';
-            state.filterRoom = 'ALL';
-            saveLocalCache();
-            applyWebTheme();
-            applyAppIdentity();
-            syncConfigInputs();
-            renderAll();
-            showToast(`โหลดข้อมูล ${item.academicTerm}/${item.academicYear} เรียบร้อยแล้ว`, 'success');
-        }
-
-        function openDeleteArchiveModal(id) {
-            const item = (state.archives || []).find(a => a.id === id);
-            if (!item) return;
-            state.pendingDeleteArchiveId = id;
-            document.getElementById('delete-archive-desc').textContent = `ต้องการลบคลังข้อมูล "${item.academicTerm}/${item.academicYear} (${item.examPeriod})" ใช่หรือไม่?`;
-            document.getElementById('modal-delete-archive').classList.remove('hidden');
-        }
-
-        function closeDeleteArchiveModal() {
-            state.pendingDeleteArchiveId = null;
-            document.getElementById('modal-delete-archive').classList.add('hidden');
-        }
-
-        async function confirmDeleteArchive() {
-            const id = state.pendingDeleteArchiveId;
-            if (!id) return;
-            closeDeleteArchiveModal();
-            state.archives = state.archives.filter(a => a.id !== id);
-            saveLocalCache();
-            renderArchiveList();
-
-            const auth = { user: state.adminUser, pass: state.adminPass };
-            if (isInsideAppsScript()) {
-                google.script.run
-                    .withSuccessHandler(res => {
-                        if (res && res.ok && Array.isArray(res.archives)) {
-                            state.archives = res.archives;
-                            saveLocalCache();
-                            renderArchiveList();
-                        }
-                    })
-                    .apiDeleteArchive(auth, id);
-            } else if (state.gasWebAppUrl) {
-                try {
-                    const resp = await fetch(state.gasWebAppUrl, {
-                        method: 'POST',
-                        redirect: 'follow',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'deleteArchive', auth, archiveId: id })
-                    });
-                    const res = await resp.json();
-                    if (res && res.ok && Array.isArray(res.archives)) {
-                        state.archives = res.archives;
-                        saveLocalCache();
-                        renderArchiveList();
-                    }
-                } catch (e) {
-                    console.error('Delete archive error:', e);
-                }
-            }
-            showToast('ลบคลังข้อมูลเรียบร้อยแล้ว', 'info');
         }
 
         // ==================== นำเข้า & ส่งออก Excel ====================
 
+        function parseSheetRowsToItems(rows, fallbackGrade) {
+            if (!Array.isArray(rows) || rows.length === 0) return [];
+            const records = [];
+            let headerIdx = -1;
+            let colMap = {};
+
+            for (let i = 0; i < Math.min(rows.length, 15); i++) {
+                const row = rows[i].map(c => String(c || '').trim().toLowerCase());
+                const joined = row.join(' ');
+                if (joined.includes('วิชา') || joined.includes('subject') || joined.includes('รหัส')) {
+                    headerIdx = i;
+                    row.forEach((cell, idx) => {
+                        if (cell.includes('ชั้น') || cell.includes('ระดับ') || cell.includes('grade')) colMap.grade = idx;
+                        else if (cell.includes('ห้อง') || cell.includes('room')) colMap.room = idx;
+                        else if (cell.includes('วัน') || cell.includes('date')) colMap.day = idx;
+                        else if (cell.includes('เวลา') || cell.includes('time')) colMap.time = idx;
+                        else if (cell.includes('รหัส') || cell.includes('code')) colMap.code = idx;
+                        else if (cell.includes('รายวิชา') || cell.includes('วิชา') || cell.includes('subject')) colMap.subject = idx;
+                        else if (cell.includes('ครู') || cell.includes('ผู้สอน') || cell.includes('teacher')) colMap.teacher = idx;
+                    });
+                    break;
+                }
+            }
+
+            let lastGrade = fallbackGrade || 'ชั้นมัธยมศึกษาปีที่ 1';
+            let lastDay = 'วันสอบที่ 1';
+            const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
+
+            for (let r = startRow; r < rows.length; r++) {
+                const row = rows[r];
+                if (!row || row.every(c => String(c || '').trim() === '')) continue;
+
+                const getVal = (idx) => (idx !== undefined && row[idx] !== undefined) ? String(row[idx]).trim() : '';
+
+                let grade = colMap.grade !== undefined ? getVal(colMap.grade) : '';
+                let room = colMap.room !== undefined ? getVal(colMap.room) : '';
+                let day = colMap.day !== undefined ? getVal(colMap.day) : '';
+                let time = colMap.time !== undefined ? getVal(colMap.time) : '';
+                let code = colMap.code !== undefined ? getVal(colMap.code) : '';
+                let subject = colMap.subject !== undefined ? getVal(colMap.subject) : '';
+                let teacher = colMap.teacher !== undefined ? getVal(colMap.teacher) : '';
+
+                // กรณีไม่มีหัวตารางชัดเจน ใช้ลำดับคอลัมน์มาตรฐาน
+                if (headerIdx === -1) {
+                    if (row.length >= 6) {
+                        grade = String(row[0] || '').trim();
+                        room = String(row[1] || '').trim();
+                        day = String(row[2] || '').trim();
+                        time = String(row[3] || '').trim();
+                        code = String(row[4] || '').trim();
+                        subject = String(row[5] || '').trim();
+                        teacher = String(row[6] || '').trim();
+                    } else {
+                        time = String(row[0] || '').trim();
+                        code = String(row[1] || '').trim();
+                        subject = String(row[2] || '').trim();
+                        teacher = String(row[3] || '').trim();
+                    }
+                }
+
+                if (grade) lastGrade = normalizeGradeName(grade);
+                if (day) lastDay = day;
+
+                const joinedLine = `${code} ${subject}`.trim();
+                if (!joinedLine && !time) continue;
+
+                const isBreak = /พัก|อาหารกลางวัน|break|lunch/i.test(joinedLine);
+                records.push({
+                    grade: lastGrade,
+                    room,
+                    day: lastDay,
+                    time,
+                    code: isBreak ? '' : code,
+                    subject: subject || (isBreak ? 'พักรับประทานอาหารกลางวัน' : code),
+                    teacher: isBreak ? '' : teacher,
+                    isBreak
+                });
+            }
+            return records;
+        }
+
         function handleFileUpload(event) {
-            const file = event.target.files[0];
+            const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = function (e) {
                 try {
                     const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    parseWorkbookToState(workbook);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const allRecords = [];
+
+                    wb.SheetNames.forEach(sheetName => {
+                        const ws = wb.Sheets[sheetName];
+                        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                        const fallbackGrade = /[1-6]/.test(sheetName) ? normalizeGradeName(sheetName) : 'ชั้นมัธยมศึกษาปีที่ 1';
+                        const recs = parseSheetRowsToItems(rows, fallbackGrade);
+                        allRecords.push(...recs);
+                    });
+
+                    if (allRecords.length === 0) {
+                        showToast('ไม่พบข้อมูลรายวิชาในไฟล์ที่อัปโหลด', 'warning');
+                        return;
+                    }
+
+                    const gradeMap = new Map();
+                    allRecords.forEach(rec => {
+                        if (!gradeMap.has(rec.grade)) {
+                            gradeMap.set(rec.grade, { grade: rec.grade, roomsSet: new Set(), dayMap: new Map() });
+                        }
+                        const gEntry = gradeMap.get(rec.grade);
+                        if (rec.room) {
+                            rec.room.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(rm => gEntry.roomsSet.add(rm));
+                        }
+                        if (!gEntry.dayMap.has(rec.day)) {
+                            gEntry.dayMap.set(rec.day, { dateTitle: rec.day, items: [] });
+                        }
+                        const dayObj = gEntry.dayMap.get(rec.day);
+                        // ป้องกันการซ้ำรายวิชาเมื่อแยกห้องในไฟล์ Excel
+                        const dup = dayObj.items.some(it =>
+                            it.time === rec.time && it.code === rec.code && it.subject === rec.subject && it.teacher === rec.teacher
+                        );
+                        if (!dup) {
+                            dayObj.items.push({
+                                time: rec.time,
+                                code: rec.code,
+                                subject: rec.subject,
+                                teacher: rec.teacher,
+                                room: '',
+                                isBreak: rec.isBreak
+                            });
+                        }
+                    });
+
+                    const newData = Array.from(gradeMap.values()).map(g => {
+                        const num = extractGradeNumber(g.grade);
+                        const rooms = g.roomsSet.size > 0 ? Array.from(g.roomsSet) : [`ม.${num}/1`, `ม.${num}/2`, `ม.${num}/3`];
+                        return {
+                            grade: g.grade,
+                            rooms,
+                            days: Array.from(g.dayMap.values())
+                        };
+                    });
+
+                    newData.sort((a, b) => extractGradeNumber(a.grade) - extractGradeNumber(b.grade));
+
+                    state.data = newData;
+                    state.editGradeIdx = 0;
+                    state.editDayIdx = 0;
+                    state.filterGrade = 'ALL';
+                    state.filterDay = 'ALL';
+                    state.filterRoom = 'ALL';
+                    saveLocalCache();
+                    renderAll();
+                    showToast(`นำเข้าข้อมูลสำเร็จ ${newData.length} ระดับชั้น (${allRecords.length} แถว)`, 'success');
                 } catch (err) {
-                    showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + err.message, 'error');
+                    console.error(err);
+                    showToast('อ่านไฟล์ Excel ไม่สำเร็จ กรุณาตรวจสอบรูปแบบไฟล์', 'error');
                 } finally {
                     event.target.value = '';
                 }
@@ -1651,95 +1616,25 @@
             reader.readAsArrayBuffer(file);
         }
 
-        function parseWorkbookToState(workbook) {
-            const gradeMap = new Map();
-
-            workbook.SheetNames.forEach(sheetName => {
-                const ws = workbook.Sheets[sheetName];
-                const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-                if (!rows.length) return;
-
-                rows.forEach(row => {
-                    const getCol = (keywords) => {
-                        for (const k of Object.keys(row)) {
-                            const low = k.toLowerCase().trim();
-                            if (keywords.some(kw => low.includes(kw))) return String(row[k] || '').trim();
-                        }
-                        return '';
-                    };
-
-                    const rawGrade = getCol(['ระดับชั้น', 'ชั้น', 'grade']) || sheetName;
-                    const gradeName = normalizeGradeName(rawGrade);
-                    const rawRoom = getCol(['ห้องเรียน', 'ห้องสอบ', 'ห้อง', 'room']);
-                    const dateTitle = getCol(['วันสอบ', 'วันที่', 'date', 'day']) || 'วันสอบที่ 1';
-                    const timeText = getCol(['เวลา', 'time']);
-                    const code = getCol(['รหัส', 'code']);
-                    const subject = getCol(['รายวิชา', 'วิชา', 'subject']);
-                    const teacher = getCol(['ครู', 'ผู้สอน', 'อาจารย์', 'teacher']);
-
-                    if (!subject && !code) return;
-                    const isBreak = subject.includes('พัก');
-
-                    if (!gradeMap.has(gradeName)) {
-                        gradeMap.set(gradeName, { grade: gradeName, roomsSet: new Set(), daysMap: new Map() });
-                    }
-                    const gObj = gradeMap.get(gradeName);
-                    if (rawRoom) {
-                        rawRoom.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(r => gObj.roomsSet.add(r));
-                    }
-                    if (!gObj.daysMap.has(dateTitle)) {
-                        gObj.daysMap.set(dateTitle, []);
-                    }
-                    gObj.daysMap.get(dateTitle).push({
-                        time: timeText,
-                        code: isBreak ? '' : code,
-                        subject: subject,
-                        teacher: isBreak ? '' : teacher,
-                        room: '',
-                        isBreak: isBreak
-                    });
-                });
-            });
-
-            if (gradeMap.size === 0) {
-                showToast('ไม่พบข้อมูลรายวิชาในไฟล์ Excel กรุณาตรวจสอบชื่อหัวคอลัมน์', 'warning');
-                return;
-            }
-
-            const newData = [];
-            Array.from(gradeMap.values())
-                .sort((a, b) => extractGradeNumber(a.grade) - extractGradeNumber(b.grade))
-                .forEach(gObj => {
-                    const num = extractGradeNumber(gObj.grade);
-                    const rooms = gObj.roomsSet.size > 0 ? Array.from(gObj.roomsSet) : [`ม.${num}/1`, `ม.${num}/2`, `ม.${num}/3`];
-                    const days = Array.from(gObj.daysMap.entries()).map(([dateTitle, items]) => ({ dateTitle, items }));
-                    newData.push({ grade: gObj.grade, rooms, days });
-                });
-
-            state.data = newData;
-            state.editGradeIdx = 0;
-            state.editDayIdx = 0;
-            state.filterGrade = 'ALL';
-            state.filterDay = 'ALL';
-            state.filterRoom = 'ALL';
-            saveLocalCache();
-            renderAll();
-            showToast(`นำเข้าข้อมูลสำเร็จ ${newData.length} ระดับชั้น`, 'success');
-        }
-
         function downloadExcelTemplate() {
-            const sampleRows = [
-                { 'ระดับชั้น': 'ม.1', 'ห้องเรียน': 'ม.1/1, ม.1/2, ม.1/3', 'วันที่สอบ': 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', 'เวลาสอบ': '08.30 - 09.30', 'รหัสวิชา': 'ท21102', 'รายวิชา': 'ภาษาไทยพื้นฐาน', 'ครูผู้สอน': 'ครูสมศรี ใจดี' },
-                { 'ระดับชั้น': 'ม.1', 'ห้องเรียน': 'ม.1/1, ม.1/2, ม.1/3', 'วันที่สอบ': 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', 'เวลาสอบ': '09.40 - 10.40', 'รหัสวิชา': 'ค21102', 'รายวิชา': 'คณิตศาสตร์พื้นฐาน', 'ครูผู้สอน': 'ครูสมชาย รักเรียน' },
-                { 'ระดับชั้น': 'ม.1', 'ห้องเรียน': 'ม.1/1, ม.1/2, ม.1/3', 'วันที่สอบ': 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', 'เวลาสอบ': '11.50 - 12.50', 'รหัสวิชา': '', 'รายวิชา': 'พักรับประทานอาหารกลางวัน', 'ครูผู้สอน': '' },
-                { 'ระดับชั้น': 'ม.1', 'ห้องเรียน': 'ม.1/1, ม.1/2, ม.1/3', 'วันที่สอบ': 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', 'เวลาสอบ': '12.50 - 13.50', 'รหัสวิชา': 'อ21102', 'รายวิชา': 'ภาษาอังกฤษพื้นฐาน', 'ครูผู้สอน': 'ครูณัฐธิดา ยิ้มแย้ม' },
-                { 'ระดับชั้น': 'ม.2', 'ห้องเรียน': 'ม.2/1, ม.2/2', 'วันที่สอบ': 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', 'เวลาสอบ': '08.30 - 09.30', 'รหัสวิชา': 'ท22102', 'รายวิชา': 'ภาษาไทย 4', 'ครูผู้สอน': 'ครูวรรณา ใจงาม' }
-            ];
-            const ws = XLSX.utils.json_to_sheet(sampleRows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'ตารางสอบ');
-            XLSX.writeFile(wb, 'ตัวอย่างตารางสอบ_ใบเซ็นรับส่งข้อสอบ.xlsx');
-            showToast('ดาวน์โหลดไฟล์ตัวอย่าง Excel แล้ว', 'success');
+            try {
+                const rows = [
+                    ['ระดับชั้น', 'ห้องเรียน', 'วันที่สอบ', 'เวลาสอบ', 'รหัสวิชา', 'รายวิชา', 'ครูผู้สอน'],
+                    ['ม.1', 'ม.1/1, ม.1/2, ม.1/3', 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', '08.30 - 09.30', 'ท21102', 'ภาษาไทยพื้นฐาน', 'ครูสมศรี ใจดี'],
+                    ['ม.1', 'ม.1/1, ม.1/2, ม.1/3', 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', '09.40 - 10.40', 'ค21102', 'คณิตศาสตร์พื้นฐาน', 'ครูสมชาย รักเรียน'],
+                    ['ม.1', 'ม.1/1, ม.1/2, ม.1/3', 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', '11.50 - 12.50', '', 'พักรับประทานอาหารกลางวัน', ''],
+                    ['ม.1', 'ม.1/1, ม.1/2, ม.1/3', 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', '12.50 - 13.50', 'อ21102', 'ภาษาอังกฤษพื้นฐาน', 'ครูณัฐธิดา ยิ้มแย้ม'],
+                    ['ม.2', 'ม.2/1, ม.2/2', 'วันสอบที่ 1: อังคาร 5 มกราคม 2569', '08.30 - 09.30', 'ท22102', 'ภาษาไทย ม.2', 'ครูอรุณี สุขสันต์']
+                ];
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'ตารางสอบ');
+                XLSX.writeFile(wb, 'ตัวอย่างตารางสอบ_ใบเซ็นรับส่งข้อสอบ.xlsx');
+                showToast('ดาวน์โหลดไฟล์ตัวอย่าง Excel แล้ว', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('ไม่สามารถสร้างไฟล์ตัวอย่าง Excel ได้', 'error');
+            }
         }
 
         function loadMultiGradeDemo() {
@@ -1771,6 +1666,43 @@
             saveLocalCache();
             renderAll();
             showToast('โหลดข้อมูลตัวอย่างครบ ม.1 - ม.6 แล้ว', 'success');
+        }
+
+        // ==================== ล้างข้อมูลทั้งหมดเพื่ออัปโหลดใหม่ ====================
+
+        function openClearAllModal() {
+            document.getElementById('modal-clear-all').classList.remove('hidden');
+        }
+
+        function closeClearAllModal() {
+            document.getElementById('modal-clear-all').classList.add('hidden');
+        }
+
+        function confirmClearAllData(triggerUpload = false) {
+            state.data = [];
+            state.editGradeIdx = 0;
+            state.editDayIdx = 0;
+            state.filterGrade = 'ALL';
+            state.filterDay = 'ALL';
+            state.filterRoom = 'ALL';
+            state.selectedPageKey = '';
+            state.selectedPageLabel = '';
+            state.resizeScope = 'all';
+            if (state.config) {
+                state.config.pageOverrides = {};
+            }
+
+            const fileInput = document.getElementById('excel-input');
+            if (fileInput) fileInput.value = '';
+
+            closeClearAllModal();
+            saveLocalCache();
+            renderAll();
+            showToast('ล้างข้อมูลตารางสอบทั้งหมดแล้ว พร้อมอัปโหลดไฟล์ใหม่', 'success');
+
+            if (triggerUpload && fileInput) {
+                setTimeout(() => fileInput.click(), 120);
+            }
         }
 
         // ==================== จัดการรายวิชา / ห้องเรียน / วันสอบ ====================
@@ -1850,9 +1782,11 @@
             document.getElementById('new-day-name').value = '';
             document.getElementById('modal-add-grade').classList.remove('hidden');
         }
+
         function closeAddGradeModal() {
             document.getElementById('modal-add-grade').classList.add('hidden');
         }
+
         function confirmAddGradeDay() {
             const grade = document.getElementById('new-grade-select').value;
             const dayName = (document.getElementById('new-day-name').value || '').trim() || 'วันสอบใหม่';
@@ -1882,16 +1816,17 @@
             document.getElementById('delete-day-desc').textContent = `ต้องการลบ "${dObj.dateTitle}" ใน${gObj.grade} ใช่หรือไม่?`;
             document.getElementById('modal-delete-day').classList.remove('hidden');
         }
+
         function closeDeleteDayModal() {
             document.getElementById('modal-delete-day').classList.add('hidden');
         }
+
         function confirmDeleteDay() {
             const gObj = state.data[state.editGradeIdx];
             if (!gObj) return;
             gObj.days.splice(state.editDayIdx, 1);
             if (gObj.days.length === 0) {
                 state.data.splice(state.editGradeIdx, 1);
-                if (state.data.length === 0) state.data = JSON.parse(JSON.stringify(INITIAL_DATA));
                 state.editGradeIdx = 0;
             }
             state.editDayIdx = 0;
@@ -1910,56 +1845,215 @@
             const countEl = document.getElementById('subject-count-label');
             if (!gradeSel) return;
 
+            if (!state.data || state.data.length === 0) {
+                gradeSel.innerHTML = '<option value="">-- ยังไม่มีข้อมูลระดับชั้น --</option>';
+                daySel.innerHTML = '<option value="">-- ยังไม่มีวันสอบ --</option>';
+                roomsInp.value = '';
+                dayTitleInp.value = '';
+                countEl.textContent = 'รายวิชา (0 รายการ)';
+                listEl.innerHTML = `
+                    <div class="text-center py-6 px-3 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-2">
+                        <i class="fa-solid fa-file-excel text-2xl text-indigo-300"></i>
+                        <p class="font-medium text-slate-500">ยังไม่มีข้อมูลตารางสอบ</p>
+                        <p>กรุณาอัปโหลดไฟล์ Excel ด้านบน หรือกด "+ เพิ่ม ม./วันสอบ"</p>
+                    </div>`;
+                return;
+            }
+
             if (state.editGradeIdx >= state.data.length) state.editGradeIdx = 0;
             const gObj = state.data[state.editGradeIdx];
-            if (!gObj) return;
+            gradeSel.innerHTML = state.data.map((g, idx) =>
+                `<option value="${idx}" ${idx === state.editGradeIdx ? 'selected' : ''}>${escapeHtml(g.grade)}</option>`
+            ).join('');
+
+            roomsInp.value = (gObj.rooms || []).join(', ');
+
+            if (!gObj.days || gObj.days.length === 0) {
+                daySel.innerHTML = '<option value="">-- ไม่มีวันสอบ --</option>';
+                dayTitleInp.value = '';
+                countEl.textContent = 'รายวิชา (0 รายการ)';
+                listEl.innerHTML = '';
+                return;
+            }
+
             if (state.editDayIdx >= gObj.days.length) state.editDayIdx = 0;
             const dObj = gObj.days[state.editDayIdx];
 
-            gradeSel.innerHTML = state.data.map((g, i) => `<option value="${i}" ${i === state.editGradeIdx ? 'selected' : ''}>${escapeHtml(g.grade)}</option>`).join('');
-            roomsInp.value = (gObj.rooms || []).join(', ');
-            daySel.innerHTML = gObj.days.map((d, i) => `<option value="${i}" ${i === state.editDayIdx ? 'selected' : ''}>${escapeHtml(d.dateTitle)}</option>`).join('');
-            dayTitleInp.value = dObj ? dObj.dateTitle : '';
+            daySel.innerHTML = gObj.days.map((d, idx) =>
+                `<option value="${idx}" ${idx === state.editDayIdx ? 'selected' : ''}>${escapeHtml(d.dateTitle)}</option>`
+            ).join('');
 
-            const items = dObj ? dObj.items : [];
-            countEl.textContent = `รายวิชา (${items.length} รายการ)`;
+            dayTitleInp.value = dObj.dateTitle || '';
+            countEl.textContent = `รายวิชา (${(dObj.items || []).length} รายการ)`;
 
-            listEl.innerHTML = items.map((it, idx) => {
+            listEl.innerHTML = (dObj.items || []).map((it, idx) => {
                 if (it.isBreak) {
                     return `
-                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center gap-2">
-                            <span class="text-xs font-bold text-amber-700 shrink-0"><i class="fa-solid fa-utensils"></i></span>
-                            <input type="text" value="${escapeHtml(it.time)}" oninput="updateSubjectField(${idx}, 'time', this.value)" placeholder="เวลาพัก" class="w-24 rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs">
-                            <input type="text" value="${escapeHtml(it.subject)}" oninput="updateSubjectField(${idx}, 'subject', this.value)" class="flex-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-800">
-                            <button onclick="deleteSubjectRow(${idx})" class="text-rose-500 hover:text-rose-700 px-1.5"><i class="fa-solid fa-trash-can"></i></button>
+                        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold text-amber-700"><i class="fa-solid fa-utensils mr-1"></i>แถวพัก</span>
+                                <button onclick="deleteSubjectRow(${idx})" class="text-rose-500 hover:text-rose-700 text-xs"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <input type="text" value="${escapeHtml(it.time || '')}" oninput="updateSubjectField(${idx}, 'time', this.value)" placeholder="เวลาพัก" class="rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs">
+                                <input type="text" value="${escapeHtml(it.subject || '')}" oninput="updateSubjectField(${idx}, 'subject', this.value)" placeholder="ข้อความแถวพัก" class="col-span-2 rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs">
+                            </div>
                         </div>`;
                 }
                 return `
-                    <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5 shadow-sm">
-                        <div class="flex items-center justify-between gap-1.5">
-                            <div class="flex items-center gap-1.5 flex-1">
-                                <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">#${idx + 1}</span>
-                                <input type="text" value="${escapeHtml(it.time)}" oninput="updateSubjectField(${idx}, 'time', this.value)" placeholder="08.30 - 09.30" class="w-28 rounded-lg border border-slate-300 px-2 py-1 text-xs">
-                                <input type="text" value="${escapeHtml(it.code)}" oninput="updateSubjectField(${idx}, 'code', this.value)" placeholder="รหัสวิชา" class="flex-1 rounded-lg border border-slate-300 px-2 py-1 text-xs">
-                            </div>
-                            <button onclick="deleteSubjectRow(${idx})" class="text-slate-400 hover:text-rose-600 px-1"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                    <div class="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-indigo-600">รายการที่ ${idx + 1}</span>
+                            <button onclick="deleteSubjectRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs"><i class="fa-solid fa-trash"></i></button>
                         </div>
-                        <input type="text" value="${escapeHtml(it.subject)}" oninput="updateSubjectField(${idx}, 'subject', this.value)" placeholder="ชื่อรายวิชา" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium">
                         <div class="grid grid-cols-2 gap-1.5">
-                            <input type="text" value="${escapeHtml(it.teacher)}" oninput="updateSubjectField(${idx}, 'teacher', this.value)" placeholder="ครูผู้สอน" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
-                            <input type="text" value="${escapeHtml(it.room)}" oninput="updateSubjectField(${idx}, 'room', this.value)" placeholder="ห้องสอบ (ถ้ามี)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
+                            <input type="text" value="${escapeHtml(it.time || '')}" oninput="updateSubjectField(${idx}, 'time', this.value)" placeholder="เวลาสอบ เช่น 08.30 - 09.30" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
+                            <input type="text" value="${escapeHtml(it.code || '')}" oninput="updateSubjectField(${idx}, 'code', this.value)" placeholder="รหัสวิชา" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
                         </div>
+                        <input type="text" value="${escapeHtml(it.subject || '')}" oninput="updateSubjectField(${idx}, 'subject', this.value)" placeholder="ชื่อรายวิชา" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs">
+                        <input type="text" value="${escapeHtml(it.teacher || '')}" oninput="updateSubjectField(${idx}, 'teacher', this.value)" placeholder="ครูผู้สอน" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs">
                     </div>`;
             }).join('');
         }
 
-        // ==================== ธีมสีเว็บ, ฐานสีหน้าปก 24 สี, ไอคอนแอพ & โลโก้ ====================
+        // ==================== ตั้งค่าเอกสาร หน้าปก ธีม และไอคอนแอพ ====================
 
-        function applyWebTheme() {
-            const theme = WEB_THEMES.find(t => t.id === state.config.webThemeId) || WEB_THEMES[0];
-            document.documentElement.style.setProperty('--ui-primary', theme.primary);
-            document.documentElement.style.setProperty('--ui-secondary', theme.secondary);
-            document.documentElement.style.setProperty('--ui-bg', theme.bg);
+        function updateConfig(key, value) {
+            state.config[key] = value;
+            if (key === 'orientation') {
+                updateDynamicPageStyle();
+                updateOrientationButtons();
+            }
+            if (key === 'coverTheme') updateCoverThemeButtons();
+            if (key === 'coverColorMode') renderColorPalettes();
+            if (key === 'splitMode' || key === 'sortOrder') updateSplitButtons();
+            if (key === 'tableFontSize') document.getElementById('val-table-font').textContent = `${value} px`;
+            if (key === 'headerFontSize') document.getElementById('val-header-font').textContent = `${value} px`;
+            if (key === 'rowPadding') {
+                document.getElementById('val-row-padding').textContent = `${value} px`;
+                const lp = document.getElementById('cfg-layout-pady');
+                if (lp && state.resizeScope === 'all') {
+                    lp.value = value;
+                    document.getElementById('val-layout-pady').textContent = `${value} px`;
+                }
+            }
+            if (key === 'coverScale') document.getElementById('val-cover-scale').textContent = `${value}%`;
+            if (key === 'showTime' || key === 'showRoom' || key === 'showTeacher') renderLayoutControls();
+
+            saveLocalCache();
+            renderPreview();
+        }
+
+        function updateDynamicPageStyle() {
+            const styleEl = document.getElementById('dynamic-page-style');
+            if (!styleEl) return;
+            const ori = state.config.orientation === 'landscape' ? 'landscape' : 'portrait';
+            styleEl.textContent = `@page { size: A4 ${ori}; margin: 0; }`;
+        }
+
+        function updateOrientationButtons() {
+            const isLand = state.config.orientation === 'landscape';
+            const btnP = document.getElementById('ori-portrait');
+            const btnL = document.getElementById('ori-landscape');
+            if (!btnP || !btnL) return;
+            btnP.className = !isLand
+                ? 'py-2 px-3 rounded-xl border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition'
+                : 'py-2 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+            btnL.className = isLand
+                ? 'py-2 px-3 rounded-xl border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition'
+                : 'py-2 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+        }
+
+        function updateCoverThemeButtons() {
+            ['pastel', 'doodle', 'cloud'].forEach(t => {
+                const btn = document.getElementById(`theme-${t}`);
+                if (!btn) return;
+                btn.className = state.config.coverTheme === t
+                    ? 'theme-btn p-2 rounded-xl border-2 border-pink-500 bg-white text-center transition shadow-sm'
+                    : 'theme-btn p-2 rounded-xl border-2 border-transparent bg-white/80 text-center transition';
+            });
+        }
+
+        function updateSplitButtons() {
+            const isRoomDay = state.config.splitMode === 'room_day';
+            const b1 = document.getElementById('split-room_day');
+            const b2 = document.getElementById('split-day_only');
+            const sortBox = document.getElementById('sort-order-box');
+            if (b1 && b2) {
+                b1.className = isRoomDay
+                    ? 'py-2 px-2.5 rounded-xl border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition'
+                    : 'py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+                b2.className = !isRoomDay
+                    ? 'py-2 px-2.5 rounded-xl border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition'
+                    : 'py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+            }
+            if (sortBox) sortBox.style.display = isRoomDay ? 'grid' : 'none';
+
+            const s1 = document.getElementById('sort-room_then_day');
+            const s2 = document.getElementById('sort-day_then_room');
+            if (s1 && s2) {
+                const isRoomFirst = state.config.sortOrder === 'room_then_day';
+                s1.className = isRoomFirst
+                    ? 'py-1.5 px-2 rounded-lg border border-indigo-400 bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition'
+                    : 'py-1.5 px-2 rounded-lg border border-slate-200 bg-white text-slate-600 text-[11px] font-medium transition';
+                s2.className = !isRoomFirst
+                    ? 'py-1.5 px-2 rounded-lg border border-indigo-400 bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition'
+                    : 'py-1.5 px-2 rounded-lg border border-slate-200 bg-white text-slate-600 text-[11px] font-medium transition';
+            }
+        }
+
+        function renderColorPalettes() {
+            const isUniform = state.config.coverColorMode === 'uniform';
+            const btnPer = document.getElementById('cover-mode-per_grade');
+            const btnUni = document.getElementById('cover-mode-uniform');
+            const gradeSelBox = document.getElementById('cover-grade-color-selector');
+            const grid = document.getElementById('cover-palette-grid');
+            const picker = document.getElementById('cover-custom-color-picker');
+
+            if (btnPer && btnUni) {
+                btnPer.className = !isUniform
+                    ? 'py-1.5 px-2 rounded-lg border-2 border-pink-500 bg-pink-50 text-pink-700 text-[11px] font-semibold transition'
+                    : 'py-1.5 px-2 rounded-lg border-2 border-slate-200 bg-white text-slate-600 text-[11px] font-semibold transition';
+                btnUni.className = isUniform
+                    ? 'py-1.5 px-2 rounded-lg border-2 border-pink-500 bg-pink-50 text-pink-700 text-[11px] font-semibold transition'
+                    : 'py-1.5 px-2 rounded-lg border-2 border-slate-200 bg-white text-slate-600 text-[11px] font-semibold transition';
+            }
+            if (gradeSelBox) gradeSelBox.style.display = isUniform ? 'none' : 'flex';
+
+            const targetGrade = parseInt((document.getElementById('cover-color-grade-target')?.value || '1'), 10);
+            const activeHex = isUniform
+                ? (state.config.uniformCoverColor || '#ec4899')
+                : ((state.config.gradeCoverColors && state.config.gradeCoverColors[targetGrade]) || GRADE_THEMES[targetGrade].accent);
+
+            if (picker) picker.value = activeHex;
+
+            if (grid) {
+                grid.innerHTML = COVER_COLOR_PALETTE.map(hex => {
+                    const selected = hex.toLowerCase() === activeHex.toLowerCase();
+                    return `<button onclick="selectCoverColorHex('${hex}')" title="${hex}" class="w-7 h-7 rounded-full border-2 transition transform hover:scale-110 ${selected ? 'border-slate-900 scale-110 shadow' : 'border-white shadow-sm'}" style="background:${hex};"></button>`;
+                }).join('');
+            }
+
+            const webGrid = document.getElementById('web-theme-grid');
+            if (webGrid) {
+                webGrid.innerHTML = WEB_THEMES.map(th => {
+                    const active = state.config.webThemeId === th.id;
+                    return `<button onclick="selectWebTheme('${th.id}')" title="${th.name}" class="h-8 rounded-xl border-2 transition ${active ? 'border-slate-900 scale-105 shadow' : 'border-white shadow-sm'}" style="background: linear-gradient(135deg, ${th.secondary}, ${th.primary});"></button>`;
+                }).join('');
+            }
+        }
+
+        function selectCoverColorHex(hex) {
+            if (state.config.coverColorMode === 'uniform') {
+                state.config.uniformCoverColor = hex;
+            } else {
+                const targetGrade = parseInt((document.getElementById('cover-color-grade-target')?.value || '1'), 10);
+                if (!state.config.gradeCoverColors) state.config.gradeCoverColors = {};
+                state.config.gradeCoverColors[targetGrade] = hex;
+            }
+            saveLocalCache();
+            renderColorPalettes();
+            renderPreview();
         }
 
         function selectWebTheme(themeId) {
@@ -1969,107 +2063,67 @@
             saveLocalCache();
         }
 
-        function renderColorPalettes() {
-            const coverGrid = document.getElementById('cover-palette-grid');
-            const webGrid = document.getElementById('web-theme-grid');
-            const gradeSelBox = document.getElementById('cover-grade-color-selector');
-            const targetGrade = document.getElementById('cover-color-grade-target')?.value || '1';
-            const customPicker = document.getElementById('cover-custom-color-picker');
-
-            if (gradeSelBox) {
-                gradeSelBox.classList.toggle('hidden', state.config.coverColorMode === 'uniform');
-            }
-
-            const activeHex = state.config.coverColorMode === 'uniform'
-                ? (state.config.uniformCoverColor || '#ec4899')
-                : ((state.config.gradeCoverColors && state.config.gradeCoverColors[targetGrade]) || GRADE_THEMES[targetGrade].accent);
-
-            if (customPicker) customPicker.value = activeHex;
-
-            if (coverGrid) {
-                coverGrid.innerHTML = COVER_COLOR_PALETTE.map(hex => {
-                    const selected = hex.toLowerCase() === activeHex.toLowerCase();
-                    return `<button onclick="selectCoverColorHex('${hex}')" class="w-7 h-7 rounded-full border-2 transition transform hover:scale-110 ${selected ? 'border-slate-900 scale-110 ring-2 ring-offset-1 ring-slate-400' : 'border-white shadow-sm'}" style="background-color:${hex};" title="${hex}"></button>`;
-                }).join('');
-            }
-
-            if (webGrid) {
-                webGrid.innerHTML = WEB_THEMES.map(t => {
-                    const active = state.config.webThemeId === t.id;
-                    return `<button onclick="selectWebTheme('${t.id}')" class="h-8 rounded-xl border-2 transition ${active ? 'border-slate-900 ring-2 ring-offset-1 ring-indigo-300' : 'border-white shadow-sm'}" style="background:linear-gradient(135deg,${t.secondary},${t.primary});" title="${t.name}"></button>`;
-                }).join('');
-            }
+        function applyWebTheme() {
+            const theme = WEB_THEMES.find(t => t.id === state.config.webThemeId) || WEB_THEMES[0];
+            document.documentElement.style.setProperty('--ui-primary', theme.primary);
+            document.documentElement.style.setProperty('--ui-secondary', theme.secondary);
+            document.documentElement.style.setProperty('--ui-bg', theme.bg);
         }
 
-        function selectCoverColorHex(hex) {
-            if (state.config.coverColorMode === 'uniform') {
-                state.config.uniformCoverColor = hex;
-            } else {
-                const targetGrade = document.getElementById('cover-color-grade-target')?.value || '1';
-                if (!state.config.gradeCoverColors) state.config.gradeCoverColors = {};
-                state.config.gradeCoverColors[targetGrade] = hex;
-            }
-            renderColorPalettes();
+        function handleLogoUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 260;
+                    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    state.config.logoDataUrl = canvas.toDataURL('image/png', 0.9);
+                    saveLocalCache();
+                    renderPreview();
+                    showToast('อัปโหลดตราสัญลักษณ์โรงเรียนแล้ว', 'success');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function clearLogo() {
+            state.config.logoDataUrl = '';
             saveLocalCache();
             renderPreview();
+            showToast('เปลี่ยนกลับไปใช้รูปน่ารักเริ่มต้นแล้ว', 'info');
         }
 
-        function updateAppIdentity(key, val) {
-            state.config[key] = val;
+        function updateAppIdentity(field, val) {
+            state.config[field] = val;
             applyAppIdentity();
             saveLocalCache();
         }
 
-        function applyAppIdentity() {
-            const name = state.config.appName || 'ระบบใบเซ็นรับ-ส่งข้อสอบ';
-            const titleEl = document.getElementById('header-app-title');
-            if (titleEl) titleEl.textContent = name;
-            document.title = `${name} | ${state.config.schoolName || ''}`;
-
-            const iconBox = document.getElementById('header-app-icon-box');
-            const iconUrl = state.config.appIconDataUrl || '';
-            if (iconBox) {
-                iconBox.innerHTML = iconUrl
-                    ? `<img src="${iconUrl}" alt="App Icon" class="w-full h-full object-cover">`
-                    : `<i class="fa-solid fa-file-signature text-lg"></i>`;
-            }
-            const fav = document.getElementById('app-favicon');
-            const apple = document.getElementById('app-apple-icon');
-            if (fav && iconUrl) fav.href = iconUrl;
-            if (apple && iconUrl) apple.href = iconUrl;
-
-            try {
-                const manifest = {
-                    name: name,
-                    short_name: name.slice(0, 18),
-                    start_url: '.',
-                    display: 'standalone',
-                    background_color: '#ffffff',
-                    theme_color: (WEB_THEMES.find(t => t.id === state.config.webThemeId) || WEB_THEMES[0]).primary,
-                    icons: iconUrl ? [{ src: iconUrl, sizes: '512x512', type: 'image/png' }] : []
-                };
-                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-                const manifestLink = document.getElementById('app-manifest');
-                if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
-            } catch (e) {}
-        }
-
         function handleAppIconUpload(event) {
-            const file = event.target.files[0];
+            const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = e => {
+            reader.onload = function (e) {
                 const img = new Image();
-                img.onload = () => {
+                img.onload = function () {
                     const canvas = document.createElement('canvas');
-                    canvas.width = 512;
-                    canvas.height = 512;
+                    canvas.width = 256;
+                    canvas.height = 256;
                     const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, 512, 512);
-                    state.config.appIconDataUrl = canvas.toDataURL('image/png', 0.85);
+                    ctx.drawImage(img, 0, 0, 256, 256);
+                    state.config.appIconDataUrl = canvas.toDataURL('image/png', 0.9);
                     applyAppIdentity();
                     saveLocalCache();
-                    showToast('อัปโหลดไอคอนแอพสำเร็จ (512x512)', 'success');
+                    showToast('อัปเดตไอคอนแอพเรียบร้อยแล้ว', 'success');
                 };
                 img.src = e.target.result;
             };
@@ -2084,77 +2138,78 @@
             showToast('รีเซ็ตไอคอนแอพแล้ว', 'info');
         }
 
-        function handleLogoUpload(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = e => {
-                const img = new Image();
-                img.onload = () => {
-                    const max = 260;
-                    const scale = Math.min(1, max / Math.max(img.width, img.height));
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(img.width * scale);
-                    canvas.height = Math.round(img.height * scale);
-                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                    state.config.logoDataUrl = canvas.toDataURL('image/png', 0.85);
-                    saveLocalCache();
-                    renderPreview();
-                    showToast('อัปโหลดโลโก้โรงเรียนสำเร็จ', 'success');
+        function applyAppIdentity() {
+            const title = state.config.appName || 'ระบบใบเซ็นรับ-ส่งข้อสอบ';
+            const titleEl = document.getElementById('header-app-title');
+            if (titleEl) titleEl.textContent = title;
+            document.title = `${title} | ${state.config.schoolName || ''}`;
+
+            const iconBox = document.getElementById('header-app-icon-box');
+            const favicon = document.getElementById('app-favicon');
+            const appleIcon = document.getElementById('app-apple-icon');
+
+            if (state.config.appIconDataUrl) {
+                if (iconBox) iconBox.innerHTML = `<img src="${state.config.appIconDataUrl}" alt="App Icon" class="w-full h-full object-cover">`;
+                if (favicon) favicon.href = state.config.appIconDataUrl;
+                if (appleIcon) appleIcon.href = state.config.appIconDataUrl;
+            } else {
+                if (iconBox) iconBox.innerHTML = `<i class="fa-solid fa-file-signature text-lg"></i>`;
+            }
+
+            try {
+                const manifest = {
+                    name: title,
+                    short_name: title.slice(0, 16),
+                    display: 'standalone',
+                    background_color: '#ffffff',
+                    theme_color: '#4f46e5',
+                    icons: state.config.appIconDataUrl ? [{ src: state.config.appIconDataUrl, sizes: '256x256', type: 'image/png' }] : []
                 };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-            event.target.value = '';
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                const manEl = document.getElementById('app-manifest');
+                if (manEl) manEl.href = URL.createObjectURL(blob);
+            } catch (e) {}
         }
 
-        function clearLogo() {
-            state.config.logoDataUrl = '';
+        function resetTypography() {
+            state.config.fontFamily = DEFAULT_CONFIG.fontFamily;
+            state.config.coverFontFamily = DEFAULT_CONFIG.coverFontFamily;
+            state.config.tableFontSize = DEFAULT_CONFIG.tableFontSize;
+            state.config.headerFontSize = DEFAULT_CONFIG.headerFontSize;
+            state.config.rowPadding = DEFAULT_CONFIG.rowPadding;
+            state.config.coverScale = DEFAULT_CONFIG.coverScale;
+            syncConfigInputs();
             saveLocalCache();
             renderPreview();
-            showToast('เปลี่ยนกลับเป็นรูปน่ารักเริ่มต้นแล้ว', 'info');
+            showToast('รีเซ็ตตัวอักษรเป็นค่าเริ่มต้นแล้ว', 'info');
         }
 
-        // ==================== ขยายช่องตารางทุกด้าน & ช่องกำหนดเอง ====================
+        // ==================== ขยายช่องตารางทุกด้าน & คอลัมน์กำหนดเอง ====================
 
-        function makePageKey(grade, dayTitle, roomLabel) {
-            return `${grade}__${dayTitle}__${roomLabel || 'ALL'}`;
-        }
+        function getActiveColumns() {
+            const cols = [{ key: 'seq', label: 'ที่' }];
+            if (state.config.showTime) cols.push({ key: 'time', label: 'เวลาสอบ' });
+            if (state.config.showRoom) cols.push({ key: 'room', label: 'ห้องสอบ' });
+            cols.push({ key: 'code', label: 'รหัสวิชา' });
+            cols.push({ key: 'subject', label: 'รายวิชา' });
+            if (state.config.showTeacher) cols.push({ key: 'teacher', label: 'ครูผู้สอน' });
+            cols.push({ key: 'signSend', label: 'ผู้ส่งข้อสอบ' });
+            cols.push({ key: 'signReceive', label: 'รับข้อสอบ' });
+            cols.push({ key: 'signReturn', label: 'ส่งข้อสอบคืน' });
 
-        function getActiveColumnsList() {
-            const c = state.config;
-            const cols = [{ key: 'seq', label: 'ที่', min: 2.5, max: 12 }];
-            if (c.showTime) cols.push({ key: 'time', label: 'เวลาสอบ', min: 6, max: 25 });
-            if (c.showRoom) cols.push({ key: 'room', label: 'ห้องสอบ', min: 4, max: 18 });
-            cols.push({ key: 'code', label: 'รหัสวิชา', min: 5, max: 18 });
-            cols.push({ key: 'subject', label: 'รายวิชา', min: 8, max: 38 });
-            if (c.showTeacher) cols.push({ key: 'teacher', label: 'ครูผู้สอน', min: 7, max: 30 });
-            cols.push({ key: 'signSend', label: 'ผู้ส่งข้อสอบ', min: 7, max: 26 });
-            cols.push({ key: 'signReceive', label: 'รับข้อสอบ', min: 7, max: 26 });
-            cols.push({ key: 'signReturn', label: 'ส่งข้อสอบคืน', min: 7, max: 26 });
-            (c.customColumns || []).forEach(cc => {
-                cols.push({ key: cc.id, label: cc.label, min: 4, max: 30, isCustom: true, customCol: cc });
+            (state.config.customColumns || []).forEach(cc => {
+                cols.push({ key: cc.id, label: cc.label, custom: true, type: cc.type });
             });
             return cols;
         }
 
-        function getEffectivePageLayout(pageKey) {
-            const c = state.config;
-            const ov = (c.pageOverrides && pageKey && c.pageOverrides[pageKey]) ? c.pageOverrides[pageKey] : null;
-            const baseMargins = c.margins || { top: 12, right: 10, bottom: 12, left: 10 };
-            const margins = ov && ov.margins ? { ...baseMargins, ...ov.margins } : { ...baseMargins };
-            const baseWidths = { ...DEFAULT_COL_WIDTHS, ...(c.colWidths || {}) };
-            (c.customColumns || []).forEach(cc => {
-                if (baseWidths[cc.id] === undefined) baseWidths[cc.id] = cc.width || 10;
-            });
-            const colWidths = ov && ov.colWidths ? { ...baseWidths, ...ov.colWidths } : { ...baseWidths };
-
+        function getEffectiveLayout(pageKey) {
+            const ov = (pageKey && state.config.pageOverrides && state.config.pageOverrides[pageKey]) || {};
             return {
-                margins,
-                colWidths,
-                rowPadding: (ov && ov.rowPadding !== undefined) ? ov.rowPadding : (c.rowPadding || 12),
-                cellPadX: (ov && ov.cellPadX !== undefined) ? ov.cellPadX : (c.cellPadX || 6),
-                hasOverride: Boolean(ov)
+                margins: { ...state.config.margins, ...(ov.margins || {}) },
+                rowPadding: ov.rowPadding !== undefined ? ov.rowPadding : state.config.rowPadding,
+                cellPadX: ov.cellPadX !== undefined ? ov.cellPadX : state.config.cellPadX,
+                colWidths: { ...DEFAULT_COL_WIDTHS, ...state.config.colWidths, ...(ov.colWidths || {}) }
             };
         }
 
@@ -2162,12 +2217,11 @@
             if (state.resizeScope === 'page' && state.selectedPageKey) {
                 if (!state.config.pageOverrides) state.config.pageOverrides = {};
                 if (!state.config.pageOverrides[state.selectedPageKey]) {
-                    const eff = getEffectivePageLayout(state.selectedPageKey);
                     state.config.pageOverrides[state.selectedPageKey] = {
-                        margins: { ...eff.margins },
-                        colWidths: { ...eff.colWidths },
-                        rowPadding: eff.rowPadding,
-                        cellPadX: eff.cellPadX
+                        margins: { ...state.config.margins },
+                        rowPadding: state.config.rowPadding,
+                        cellPadX: state.config.cellPadX,
+                        colWidths: { ...state.config.colWidths }
                     };
                 }
                 return state.config.pageOverrides[state.selectedPageKey];
@@ -2177,349 +2231,435 @@
 
         function setResizeScope(scope) {
             state.resizeScope = scope;
+            const bAll = document.getElementById('scope-btn-all');
+            const bPage = document.getElementById('scope-btn-page');
+            const infoBox = document.getElementById('selected-page-info');
+
+            if (bAll && bPage) {
+                bAll.className = scope === 'all'
+                    ? 'py-1.5 px-2 rounded-lg border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition'
+                    : 'py-1.5 px-2 rounded-lg border-2 border-slate-200 bg-white text-slate-600 text-[11px] font-semibold transition';
+                bPage.className = scope === 'page'
+                    ? 'py-1.5 px-2 rounded-lg border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition'
+                    : 'py-1.5 px-2 rounded-lg border-2 border-slate-200 bg-white text-slate-600 text-[11px] font-semibold transition';
+            }
+            if (infoBox) {
+                infoBox.classList.toggle('hidden', scope !== 'page');
+            }
             renderLayoutControls();
             renderPreview();
         }
 
         function selectPageForResize(pageKey, pageLabel) {
-            state.resizeScope = 'page';
             state.selectedPageKey = pageKey;
             state.selectedPageLabel = pageLabel;
+            state.resizeScope = 'page';
             switchTab('font');
-            renderLayoutControls();
-            renderPreview();
-            showToast(`เลือกปรับขนาดเฉพาะหน้า: ${pageLabel}`, 'info');
+            setResizeScope('page');
+            const lbl = document.getElementById('selected-page-label');
+            if (lbl) {
+                lbl.innerHTML = `กำลังปรับเฉพาะหน้า: <span class="text-pink-600">${escapeHtml(pageLabel)}</span>
+                    <button onclick="copyPageLayoutToAll('${escapeHtml(pageKey)}')" class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px]">คัดลอกไปทุกหน้า</button>`;
+            }
+        }
+
+        function copyPageLayoutToAll(pageKey) {
+            const ov = state.config.pageOverrides && state.config.pageOverrides[pageKey];
+            if (!ov) return;
+            if (ov.margins) state.config.margins = { ...ov.margins };
+            if (ov.rowPadding !== undefined) state.config.rowPadding = ov.rowPadding;
+            if (ov.cellPadX !== undefined) state.config.cellPadX = ov.cellPadX;
+            if (ov.colWidths) state.config.colWidths = { ...ov.colWidths };
+            state.config.pageOverrides = {};
+            setResizeScope('all');
+            saveLocalCache();
+            showToast('คัดลอกขนาดตารางนี้ไปใช้กับทุกหน้าแล้ว', 'success');
         }
 
         function updateLayoutMargin(side, val) {
             const target = getTargetLayoutObject();
             if (!target.margins) target.margins = { ...state.config.margins };
             target.margins[side] = val;
+            const el = document.getElementById(`val-margin-${side}`);
+            if (el) el.textContent = `${val} mm`;
             saveLocalCache();
-            renderLayoutControls();
             renderPreview();
         }
 
         function updateLayoutRowPadding(val) {
             const target = getTargetLayoutObject();
             target.rowPadding = val;
-            if (target === state.config) syncConfigInputs();
+            document.getElementById('val-layout-pady').textContent = `${val} px`;
+            if (state.resizeScope === 'all') {
+                const rf = document.getElementById('cfg-row-padding');
+                if (rf) rf.value = val;
+                document.getElementById('val-row-padding').textContent = `${val} px`;
+            }
             saveLocalCache();
-            renderLayoutControls();
             renderPreview();
         }
 
         function updateLayoutCellPadX(val) {
             const target = getTargetLayoutObject();
             target.cellPadX = val;
+            document.getElementById('val-layout-padx').textContent = `${val} px`;
             saveLocalCache();
-            renderLayoutControls();
             renderPreview();
         }
 
-        function updateLayoutColWidth(colKey, val) {
+        function updateLayoutColWidth(key, val) {
             const target = getTargetLayoutObject();
             if (!target.colWidths) target.colWidths = { ...state.config.colWidths };
-            target.colWidths[colKey] = val;
+            target.colWidths[key] = val;
+            const lbl = document.getElementById(`val-colw-${key}`);
+            if (lbl) lbl.textContent = `${val.toFixed(1)}%`;
             saveLocalCache();
-            renderLayoutControls();
             renderPreview();
         }
 
         function normalizeLayoutColWidths() {
+            const cols = getActiveColumns();
             const target = getTargetLayoutObject();
-            const cols = getActiveColumnsList();
-            if (!target.colWidths) target.colWidths = { ...state.config.colWidths };
-            let sum = 0;
-            cols.forEach(c => { sum += parseFloat(target.colWidths[c.key] ?? 10); });
-            if (sum <= 0) sum = 100;
+            if (!target.colWidths) target.colWidths = { ...DEFAULT_COL_WIDTHS };
+            const total = cols.reduce((sum, c) => sum + (parseFloat(target.colWidths[c.key]) || 10), 0);
+            if (total <= 0) return;
             cols.forEach(c => {
-                const raw = parseFloat(target.colWidths[c.key] ?? 10);
-                target.colWidths[c.key] = Math.round((raw / sum) * 1000) / 10;
+                const cur = parseFloat(target.colWidths[c.key]) || 10;
+                target.colWidths[c.key] = Math.round((cur / total) * 1000) / 10;
             });
             saveLocalCache();
             renderLayoutControls();
             renderPreview();
-        }
-
-        function applyPageLayoutToAll(pageKey) {
-            const eff = getEffectivePageLayout(pageKey);
-            state.config.margins = { ...eff.margins };
-            state.config.colWidths = { ...eff.colWidths };
-            state.config.rowPadding = eff.rowPadding;
-            state.config.cellPadX = eff.cellPadX;
-            state.config.pageOverrides = {};
-            state.resizeScope = 'all';
-            saveLocalCache();
-            syncConfigInputs();
-            renderLayoutControls();
-            renderPreview();
-            showToast('คัดลอกขนาดตารางนี้ไปใช้กับทุกหน้าเรียบร้อยแล้ว', 'success');
-        }
-
-        function resetSelectedPageLayout(pageKey) {
-            if (state.config.pageOverrides && state.config.pageOverrides[pageKey]) {
-                delete state.config.pageOverrides[pageKey];
-            }
-            saveLocalCache();
-            renderLayoutControls();
-            renderPreview();
-            showToast('รีเซ็ตขนาดหน้านี้กลับเป็นค่ามาตรฐานแล้ว', 'info');
+            showToast('ปรับสัดส่วนคอลัมน์รวมครบ 100% แล้ว', 'success');
         }
 
         function resetAllLayouts() {
-            state.config.margins = { top: 12, right: 10, bottom: 12, left: 10 };
+            state.config.margins = { ...DEFAULT_CONFIG.margins };
             state.config.colWidths = { ...DEFAULT_COL_WIDTHS };
-            state.config.rowPadding = 12;
-            state.config.cellPadX = 6;
+            state.config.cellPadX = DEFAULT_CONFIG.cellPadX;
+            state.config.rowPadding = DEFAULT_CONFIG.rowPadding;
             state.config.pageOverrides = {};
-            (state.config.customColumns || []).forEach(cc => {
-                state.config.colWidths[cc.id] = cc.width || 10;
-            });
             saveLocalCache();
-            syncConfigInputs();
             renderLayoutControls();
             renderPreview();
-            showToast('รีเซ็ตขนาดตารางทั้งหมดเรียบร้อยแล้ว', 'info');
+            showToast('รีเซ็ตขนาดตารางทั้งหมดแล้ว', 'info');
         }
 
         function addCustomColumn() {
             const label = (document.getElementById('new-col-label').value || '').trim();
-            const type = document.getElementById('new-col-type').value || 'dots';
+            const type = document.getElementById('new-col-type').value;
             const width = Math.max(4, Math.min(30, parseFloat(document.getElementById('new-col-width').value) || 10));
-            if (!label) return showToast('กรุณาตั้งชื่อช่องคอลัมน์ก่อน', 'warning');
-
+            if (!label) {
+                showToast('กรุณาตั้งชื่อช่องคอลัมน์ก่อน', 'warning');
+                return;
+            }
             const id = 'custom_' + Date.now();
             if (!state.config.customColumns) state.config.customColumns = [];
-            state.config.customColumns.push({ id, label, type, width });
+            state.config.customColumns.push({ id, label, type, text: '' });
             state.config.colWidths[id] = width;
             document.getElementById('new-col-label').value = '';
             saveLocalCache();
             renderLayoutControls();
             renderPreview();
-            showToast(`เพิ่มช่อง "${label}" เรียบร้อยแล้ว`, 'success');
+            showToast(`เพิ่มคอลัมน์ "${label}" แล้ว`, 'success');
         }
 
-        function removeCustomColumn(id) {
-            state.config.customColumns = (state.config.customColumns || []).filter(c => c.id !== id);
-            delete state.config.colWidths[id];
+        function deleteCustomColumn(colId) {
+            state.config.customColumns = (state.config.customColumns || []).filter(c => c.id !== colId);
+            delete state.config.colWidths[colId];
             saveLocalCache();
             renderLayoutControls();
             renderPreview();
         }
 
         function renderLayoutControls() {
-            const isPage = state.resizeScope === 'page' && Boolean(state.selectedPageKey);
-            const btnAll = document.getElementById('scope-btn-all');
-            const btnPage = document.getElementById('scope-btn-page');
-            const infoBox = document.getElementById('selected-page-info');
-            const infoLabel = document.getElementById('selected-page-label');
+            const layout = state.resizeScope === 'page' && state.selectedPageKey
+                ? getEffectiveLayout(state.selectedPageKey)
+                : {
+                    margins: state.config.margins,
+                    rowPadding: state.config.rowPadding,
+                    cellPadX: state.config.cellPadX,
+                    colWidths: state.config.colWidths
+                };
 
-            if (btnAll && btnPage) {
-                btnAll.className = !isPage
-                    ? 'py-1.5 px-2 rounded-lg border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition'
-                    : 'py-1.5 px-2 rounded-lg border-2 border-slate-200 bg-white text-slate-600 text-[11px] font-semibold transition';
-                btnPage.className = isPage
-                    ? 'py-1.5 px-2 rounded-lg border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition'
-                    : 'py-1.5 px-2 rounded-lg border-2 border-slate-200 bg-white text-slate-600 text-[11px] font-semibold transition';
-            }
-            if (infoBox) {
-                infoBox.classList.toggle('hidden', state.resizeScope !== 'page');
-                if (infoLabel) {
-                    infoLabel.textContent = state.selectedPageKey
-                        ? `กำลังปรับเฉพาะ: ${state.selectedPageLabel}`
-                        : 'คลิกปุ่ม "ปรับขนาดหน้านี้" บนแผ่นพรีวิวที่ต้องการ';
-                }
-            }
-
-            const eff = getEffectivePageLayout(isPage ? state.selectedPageKey : '');
             ['top', 'bottom', 'left', 'right'].forEach(side => {
                 const inp = document.getElementById(`cfg-margin-${side}`);
                 const lbl = document.getElementById(`val-margin-${side}`);
-                if (inp) inp.value = eff.margins[side];
-                if (lbl) lbl.textContent = `${eff.margins[side]} mm`;
+                if (inp) inp.value = layout.margins[side];
+                if (lbl) lbl.textContent = `${layout.margins[side]} mm`;
             });
 
-            const padyInp = document.getElementById('cfg-layout-pady');
-            const padyLbl = document.getElementById('val-layout-pady');
-            if (padyInp) padyInp.value = eff.rowPadding;
-            if (padyLbl) padyLbl.textContent = `${eff.rowPadding} px`;
+            const py = document.getElementById('cfg-layout-pady');
+            const px = document.getElementById('cfg-layout-padx');
+            if (py) { py.value = layout.rowPadding; document.getElementById('val-layout-pady').textContent = `${layout.rowPadding} px`; }
+            if (px) { px.value = layout.cellPadX; document.getElementById('val-layout-padx').textContent = `${layout.cellPadX} px`; }
 
-            const padxInp = document.getElementById('cfg-layout-padx');
-            const padxLbl = document.getElementById('val-layout-padx');
-            if (padxInp) padxInp.value = eff.cellPadX;
-            if (padxLbl) padxLbl.textContent = `${eff.cellPadX} px`;
-
-            const slidersEl = document.getElementById('col-width-sliders-container');
-            if (slidersEl) {
-                const cols = getActiveColumnsList();
-                slidersEl.innerHTML = cols.map(c => {
-                    const val = Math.round((parseFloat(eff.colWidths[c.key] ?? 10)) * 10) / 10;
+            const cols = getActiveColumns();
+            const colContainer = document.getElementById('col-width-sliders-container');
+            if (colContainer) {
+                colContainer.innerHTML = cols.map(c => {
+                    const w = parseFloat(layout.colWidths[c.key]) || 10;
                     return `
-                        <div class="flex items-center gap-2 text-[11px]">
-                            <span class="w-24 truncate text-slate-600 font-medium">${escapeHtml(c.label)}</span>
-                            <input type="range" min="${c.min}" max="${c.max}" step="0.5" value="${val}" oninput="updateLayoutColWidth('${c.key}', parseFloat(this.value))" class="flex-1 accent-indigo-600">
-                            <span class="w-10 text-right font-bold text-indigo-600">${val}%</span>
+                        <div>
+                            <div class="flex justify-between text-[11px] text-slate-600">
+                                <span>${escapeHtml(c.label)}</span>
+                                <span id="val-colw-${c.key}" class="font-bold text-indigo-600">${w.toFixed(1)}%</span>
+                            </div>
+                            <input type="range" min="3" max="35" step="0.5" value="${w}" oninput="updateLayoutColWidth('${c.key}', parseFloat(this.value))" class="w-full accent-indigo-600">
                         </div>`;
                 }).join('');
             }
 
-            const customEl = document.getElementById('custom-columns-list');
-            if (customEl) {
-                const cList = state.config.customColumns || [];
-                customEl.innerHTML = cList.map(cc => `
-                    <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
-                        <span class="font-medium text-slate-700">${escapeHtml(cc.label)} <span class="text-slate-400">(${cc.type})</span></span>
-                        <button onclick="removeCustomColumn('${cc.id}')" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash-can"></i></button>
-                    </div>`).join('');
+            const customList = document.getElementById('custom-columns-list');
+            if (customList) {
+                const list = state.config.customColumns || [];
+                customList.innerHTML = list.length === 0
+                    ? '<div class="text-[11px] text-slate-400 text-center py-1">ยังไม่มีช่องกำหนดเอง</div>'
+                    : list.map(cc => `
+                        <div class="flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
+                            <span class="font-semibold text-slate-700 truncate">${escapeHtml(cc.label)}</span>
+                            <button onclick="deleteCustomColumn('${cc.id}')" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>
+                        </div>`).join('');
             }
         }
 
-        // ลากเส้นขอบคอลัมน์บนหน้าพรีวิว (แอดมิน)
-        function startColDrag(event, pageKey, colKey) {
+        // ลากเส้นขอบคอลัมน์บนหน้าพรีวิวสำหรับแอดมิน
+        let activeDrag = null;
+        function startColResize(e, pageKey, colKey) {
             if (!state.isAdmin) return;
-            event.preventDefault();
-            const th = event.target.closest('th');
-            const table = event.target.closest('table');
-            if (!th || !table) return;
-            const tableWidth = table.getBoundingClientRect().width;
-            const startX = event.clientX;
-            const eff = getEffectivePageLayout(state.resizeScope === 'page' ? pageKey : '');
-            const startPct = parseFloat(eff.colWidths[colKey] ?? 10);
-
-            event.target.classList.add('active');
-            const onMove = (ev) => {
-                const deltaPct = ((ev.clientX - startX) / tableWidth) * 100;
-                const nextPct = Math.max(3, Math.min(40, Math.round((startPct + deltaPct) * 2) / 2));
-                if (state.resizeScope === 'page') state.selectedPageKey = pageKey;
-                updateLayoutColWidth(colKey, nextPct);
+            e.preventDefault();
+            const th = e.target.parentElement;
+            const table = th.closest('table');
+            if (!table) return;
+            const layout = getEffectiveLayout(pageKey);
+            activeDrag = {
+                startX: e.clientX,
+                tableWidth: table.getBoundingClientRect().width,
+                startPct: parseFloat(layout.colWidths[colKey]) || 10,
+                pageKey,
+                colKey
             };
-            const onUp = () => {
-                event.target.classList.remove('active');
-                window.removeEventListener('mousemove', onMove);
-                window.removeEventListener('mouseup', onUp);
-            };
-            window.addEventListener('mousemove', onMove);
-            window.addEventListener('mouseup', onUp);
+            document.addEventListener('mousemove', onColResizeMove);
+            document.addEventListener('mouseup', onColResizeEnd);
         }
 
-        // ==================== ตั้งค่า Config & Typography ====================
-
-        function updateConfig(key, value) {
-            state.config[key] = value;
-            if (key === 'orientation') updatePageOrientationCSS();
-            if (key === 'coverColorMode') renderColorPalettes();
-            saveLocalCache();
-            syncConfigInputs();
-            renderLayoutControls();
+        function onColResizeMove(e) {
+            if (!activeDrag) return;
+            const dx = e.clientX - activeDrag.startX;
+            const deltaPct = (dx / activeDrag.tableWidth) * 100;
+            const nextPct = Math.max(3, Math.min(40, Math.round((activeDrag.startPct + deltaPct) * 2) / 2));
+            const target = state.resizeScope === 'page' && activeDrag.pageKey
+                ? (state.selectedPageKey = activeDrag.pageKey, getTargetLayoutObject())
+                : state.config;
+            if (!target.colWidths) target.colWidths = { ...state.config.colWidths };
+            target.colWidths[activeDrag.colKey] = nextPct;
             renderPreview();
         }
 
-        function resetTypography() {
-            state.config.fontFamily = "'Sarabun', sans-serif";
-            state.config.coverFontFamily = "'Mali', cursive";
-            state.config.tableFontSize = 13;
-            state.config.headerFontSize = 18;
-            state.config.rowPadding = 12;
-            state.config.coverScale = 100;
+        function onColResizeEnd() {
+            if (!activeDrag) return;
+            document.removeEventListener('mousemove', onColResizeMove);
+            document.removeEventListener('mouseup', onColResizeEnd);
+            activeDrag = null;
             saveLocalCache();
-            syncConfigInputs();
             renderLayoutControls();
-            renderPreview();
-            showToast('รีเซ็ตฟอนต์และขนาดตัวอักษรแล้ว', 'info');
         }
 
-        function updatePageOrientationCSS() {
-            const styleEl = document.getElementById('dynamic-page-style');
-            if (styleEl) {
-                styleEl.textContent = `@page { size: A4 ${state.config.orientation}; margin: 0; }`;
+        // ==================== คลังข้อมูลรายเทอม / รายปี ====================
+
+        function updateArchiveMeta(field, val) {
+            state.config[field] = val;
+            state.config.termYear = `${state.config.academicTerm} ปีการศึกษา ${state.config.academicYear}`;
+            const ty = document.getElementById('cfg-term-year');
+            if (ty) ty.value = state.config.termYear;
+            saveLocalCache();
+            renderPreview();
+        }
+
+        function quickSaveArchive() {
+            switchTab('archive');
+            saveCurrentTermArchive();
+        }
+
+        async function saveCurrentTermArchive() {
+            if (!state.isAdmin) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนบันทึก', 'warning');
+                return;
             }
-            setTimeout(updatePreviewZoom, 50);
+            const year = (document.getElementById('archive-year-input')?.value || state.config.academicYear || '2568').trim();
+            const term = document.getElementById('archive-term-select')?.value || state.config.academicTerm || 'ภาคเรียนที่ 2';
+            const period = document.getElementById('archive-period-select')?.value || state.config.examPeriod || 'สอบปลายภาค';
+            const note = (document.getElementById('archive-note-input')?.value || '').trim();
+
+            const roomCount = state.data.reduce((sum, g) => sum + ((g.rooms && g.rooms.length) || 0), 0);
+            const archiveItem = {
+                id: 'arc_' + Date.now(),
+                academicYear: year,
+                academicTerm: term,
+                examPeriod: period,
+                note,
+                savedAt: new Date().toISOString(),
+                savedBy: state.adminUser || ADMIN_USERNAME,
+                gradeCount: state.data.length,
+                roomCount,
+                data: JSON.parse(JSON.stringify(state.data)),
+                config: JSON.parse(JSON.stringify(state.config))
+            };
+
+            state.archives.unshift(archiveItem);
+            saveLocalCache();
+            renderArchiveList();
+            setCloudStatus('กำลังบันทึกคลังขึ้นชีต...', true);
+
+            try {
+                const res = await callGasPost({
+                    action: 'saveArchive',
+                    auth: { user: state.adminUser, pass: state.adminPass },
+                    archiveItem
+                });
+                if (res && res.ok) {
+                    if (Array.isArray(res.archives)) {
+                        state.archives = res.archives;
+                        saveLocalCache();
+                        renderArchiveList();
+                    }
+                    setCloudStatus('บันทึกคลังสำเร็จ');
+                    showToast(`บันทึกคลัง ${term}/${year} (${period}) ลงชีตแล้ว`, 'success');
+                } else {
+                    setCloudStatus('บันทึกในเครื่องแล้ว');
+                    showToast((res && res.error) || 'บันทึกในเครื่องแล้ว (ซิงค์ชีตไม่สำเร็จ)', 'warning');
+                }
+            } catch (err) {
+                console.error(err);
+                setCloudStatus('บันทึกในเครื่องแล้ว');
+                showToast(`บันทึกคลัง ${term}/${year} ในเครื่องแล้ว`, 'success');
+            }
         }
 
-        function syncConfigInputs() {
-            const c = state.config;
-            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
-            const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
-            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        function loadArchiveById(id) {
+            const item = (state.archives || []).find(a => a.id === id);
+            if (!item) return;
+            state.data = JSON.parse(JSON.stringify(item.data || []));
+            state.config = mergeConfigWithDefaults(item.config);
+            state.editGradeIdx = 0;
+            state.editDayIdx = 0;
+            state.filterGrade = 'ALL';
+            state.filterDay = 'ALL';
+            state.filterRoom = 'ALL';
+            saveLocalCache();
+            syncConfigInputs();
+            applyWebTheme();
+            applyAppIdentity();
+            renderAll();
+            showToast(`เปิดใช้งานคลัง ${item.academicTerm}/${item.academicYear} แล้ว`, 'success');
+        }
 
-            setVal('cfg-school-name', c.schoolName);
-            setVal('cfg-exam-title', c.examTitle);
-            setVal('cfg-term-year', c.termYear);
-            setVal('cfg-cover-title', c.coverTitle);
-            setVal('cfg-signatory-name', c.signatoryName);
-            setVal('cfg-signatory-role', c.signatoryRole);
-            setVal('cfg-footer-note', c.footerNote);
-            setVal('cfg-app-name', c.appName);
-            setVal('cfg-font-family', c.fontFamily);
-            setVal('cfg-cover-font', c.coverFontFamily);
-            setVal('cfg-table-font', c.tableFontSize);
-            setVal('cfg-header-font', c.headerFontSize);
-            setVal('cfg-row-padding', c.rowPadding);
-            setVal('cfg-cover-scale', c.coverScale);
-            setVal('archive-year-input', c.academicYear);
-            setVal('archive-term-select', c.academicTerm);
-            setVal('archive-period-select', c.examPeriod);
+        function openDeleteArchiveModal(id) {
+            const item = (state.archives || []).find(a => a.id === id);
+            if (!item) return;
+            state.pendingDeleteArchiveId = id;
+            document.getElementById('delete-archive-desc').textContent = `ต้องการลบ "${item.examPeriod} ${item.academicTerm}/${item.academicYear}" ใช่หรือไม่?`;
+            document.getElementById('modal-delete-archive').classList.remove('hidden');
+        }
 
-            setTxt('val-table-font', `${c.tableFontSize} px`);
-            setTxt('val-header-font', `${c.headerFontSize} px`);
-            setTxt('val-row-padding', `${c.rowPadding} px`);
-            setTxt('val-cover-scale', `${c.coverScale}%`);
+        function closeDeleteArchiveModal() {
+            state.pendingDeleteArchiveId = null;
+            document.getElementById('modal-delete-archive').classList.add('hidden');
+        }
 
-            setChk('cfg-show-cover', c.showCover);
-            setChk('cfg-show-time', c.showTime);
-            setChk('cfg-show-room', c.showRoom);
-            setChk('cfg-show-teacher', c.showTeacher);
-            setChk('cfg-show-dots', c.showSignDots);
+        async function confirmDeleteArchive() {
+            const id = state.pendingDeleteArchiveId;
+            if (!id) return;
+            closeDeleteArchiveModal();
 
-            // สไตล์ปุ่มเลือก
-            ['pastel', 'doodle', 'cloud'].forEach(t => {
-                const btn = document.getElementById(`theme-${t}`);
-                if (btn) btn.className = `theme-btn p-2 rounded-xl border-2 bg-white text-center transition ${c.coverTheme === t ? 'border-pink-500 ring-2 ring-pink-100' : 'border-transparent'}`;
-            });
-            ['per_grade', 'uniform'].forEach(m => {
-                const btn = document.getElementById(`cover-mode-${m}`);
-                if (btn) btn.className = c.coverColorMode === m
-                    ? 'py-1.5 px-2 rounded-lg border-2 border-pink-500 bg-pink-50 text-pink-700 text-[11px] font-semibold transition'
-                    : 'py-1.5 px-2 rounded-lg border-2 border-slate-200 bg-white text-slate-600 text-[11px] font-semibold transition';
-            });
-            ['portrait', 'landscape'].forEach(o => {
-                const btn = document.getElementById(`ori-${o}`);
-                if (btn) btn.className = c.orientation === o
-                    ? 'py-2 px-3 rounded-xl border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition'
-                    : 'py-2 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
-            });
-            ['room_day', 'day_only'].forEach(s => {
-                const btn = document.getElementById(`split-${s}`);
-                if (btn) btn.className = c.splitMode === s
-                    ? 'py-2 px-2.5 rounded-xl border-2 border-indigo-500 bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition'
-                    : 'py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
-            });
-            ['room_then_day', 'day_then_room'].forEach(s => {
-                const btn = document.getElementById(`sort-${s}`);
-                if (btn) btn.className = c.sortOrder === s
-                    ? 'py-1.5 px-2 rounded-lg border border-indigo-400 bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition'
-                    : 'py-1.5 px-2 rounded-lg border border-slate-200 bg-white text-slate-600 text-[11px] font-medium transition';
-            });
-            const sortBox = document.getElementById('sort-order-box');
-            if (sortBox) sortBox.classList.toggle('hidden', c.splitMode !== 'room_day');
+            state.archives = (state.archives || []).filter(a => a.id !== id);
+            saveLocalCache();
+            renderArchiveList();
+
+            try {
+                const res = await callGasPost({
+                    action: 'deleteArchive',
+                    auth: { user: state.adminUser, pass: state.adminPass },
+                    archiveId: id
+                });
+                if (res && res.ok && Array.isArray(res.archives)) {
+                    state.archives = res.archives;
+                    saveLocalCache();
+                    renderArchiveList();
+                }
+                showToast('ลบรายการคลังเรียบร้อยแล้ว', 'info');
+            } catch (err) {
+                console.warn(err);
+                showToast('ลบรายการคลังในเครื่องแล้ว', 'info');
+            }
+        }
+
+        function renderArchiveList() {
+            const container = document.getElementById('archive-list-container');
+            const yearFilter = document.getElementById('archive-filter-year');
+            const termFilter = document.getElementById('archive-filter-term');
+            if (!container) return;
+
+            const years = Array.from(new Set((state.archives || []).map(a => a.academicYear).filter(Boolean))).sort().reverse();
+            const curYearVal = yearFilter ? yearFilter.value : 'ALL';
+            if (yearFilter) {
+                yearFilter.innerHTML = '<option value="ALL">ทุกปี</option>' + years.map(y =>
+                    `<option value="${escapeHtml(y)}" ${y === curYearVal ? 'selected' : ''}>ปี ${escapeHtml(y)}</option>`
+                ).join('');
+            }
+
+            const fy = yearFilter ? yearFilter.value : 'ALL';
+            const ft = termFilter ? termFilter.value : 'ALL';
+
+            const filtered = (state.archives || []).filter(a =>
+                (fy === 'ALL' || a.academicYear === fy) &&
+                (ft === 'ALL' || a.academicTerm === ft)
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">ยังไม่มีข้อมูลคลังที่บันทึกไว้</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(a => {
+                const dateStr = a.savedAt ? new Date(a.savedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '';
+                return `
+                    <div class="p-3 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">${escapeHtml(a.examPeriod)} • ${escapeHtml(a.academicTerm)}/${escapeHtml(a.academicYear)}</div>
+                                <div class="text-[11px] text-slate-500">${a.gradeCount || 0} ระดับชั้น • ${a.roomCount || 0} ห้อง • ${escapeHtml(dateStr)}</div>
+                                ${a.note ? `<div class="text-[11px] text-indigo-600 mt-0.5">${escapeHtml(a.note)}</div>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex gap-1.5 pt-1">
+                            <button onclick="loadArchiveById('${escapeHtml(a.id)}')" class="flex-1 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+                                <i class="fa-solid fa-folder-open mr-1"></i>เปิดใช้งาน
+                            </button>
+                            <button onclick="openDeleteArchiveModal('${escapeHtml(a.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs transition" title="ลบ">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>`;
+            }).join('');
         }
 
         // ==================== ตัวกรองหน้าพรีวิว ====================
 
-        function setFilterGrade(g) {
-            state.filterGrade = g;
-            state.filterDay = 'ALL';
+        function setFilterGrade(val) {
+            state.filterGrade = val;
             state.filterRoom = 'ALL';
             renderFilters();
             renderPreview();
         }
-        function setFilterDay(d) {
-            state.filterDay = d;
+
+        function setFilterDay(val) {
+            state.filterDay = val;
             renderPreview();
         }
-        function setFilterRoom(r) {
-            state.filterRoom = r;
+
+        function setFilterRoom(val) {
+            state.filterRoom = val;
             renderPreview();
         }
 
@@ -2529,171 +2669,188 @@
             const roomSel = document.getElementById('filter-room-select');
             if (!bar) return;
 
-            let html = `<button onclick="setFilterGrade('ALL')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${state.filterGrade === 'ALL' ? 'ui-btn-primary shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}">ทั้งหมด</button>`;
-            state.data.forEach(g => {
-                const num = extractGradeNumber(g.grade);
-                const active = state.filterGrade === g.grade;
-                html += `<button onclick="setFilterGrade('${escapeHtml(g.grade)}')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${active ? 'ui-btn-primary shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}">ม.${num}</button>`;
+            const grades = state.data.map(g => g.grade);
+            if (state.filterGrade !== 'ALL' && !grades.includes(state.filterGrade)) {
+                state.filterGrade = 'ALL';
+            }
+
+            let html = `<button onclick="setFilterGrade('ALL')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${state.filterGrade === 'ALL' ? 'ui-btn-primary shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">ทั้งหมด (${grades.length})</button>`;
+            grades.forEach(g => {
+                const shortName = `ม.${extractGradeNumber(g)}`;
+                const active = state.filterGrade === g;
+                html += `<button onclick="setFilterGrade('${escapeHtml(g)}')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${active ? 'ui-btn-primary shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${escapeHtml(shortName)}</button>`;
             });
             bar.innerHTML = html;
 
-            const scopedGrades = state.filterGrade === 'ALL' ? state.data : state.data.filter(g => g.grade === state.filterGrade);
-            const allDays = [...new Set(scopedGrades.flatMap(g => g.days.map(d => d.dateTitle)))];
-            const allRooms = [...new Set(scopedGrades.flatMap(g => g.rooms || []))];
+            const targetGrades = state.filterGrade === 'ALL' ? state.data : state.data.filter(g => g.grade === state.filterGrade);
+            const allDays = Array.from(new Set(targetGrades.flatMap(g => (g.days || []).map(d => d.dateTitle))));
+            const allRooms = Array.from(new Set(targetGrades.flatMap(g => g.rooms || [])));
 
             if (daySel) {
-                daySel.innerHTML = `<option value="ALL">ทุกวันสอบ (${allDays.length})</option>` +
-                    allDays.map(d => `<option value="${escapeHtml(d)}" ${d === state.filterDay ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('');
+                if (state.filterDay !== 'ALL' && !allDays.includes(state.filterDay)) state.filterDay = 'ALL';
+                daySel.innerHTML = '<option value="ALL">ทุกวันสอบ</option>' + allDays.map(d =>
+                    `<option value="${escapeHtml(d)}" ${d === state.filterDay ? 'selected' : ''}>${escapeHtml(d)}</option>`
+                ).join('');
             }
             if (roomSel) {
-                roomSel.innerHTML = `<option value="ALL">ทุกห้องเรียน (${allRooms.length})</option>` +
-                    allRooms.map(r => `<option value="${escapeHtml(r)}" ${r === state.filterRoom ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('');
+                if (state.filterRoom !== 'ALL' && !allRooms.includes(state.filterRoom)) state.filterRoom = 'ALL';
+                roomSel.innerHTML = '<option value="ALL">ทุกห้องเรียน</option>' + allRooms.map(r =>
+                    `<option value="${escapeHtml(r)}" ${r === state.filterRoom ? 'selected' : ''}>${escapeHtml(r)}</option>`
+                ).join('');
             }
         }
 
-        // ==================== เรนเดอร์หน้าปกและตาราง A4 ====================
+        // ==================== สร้างหน้าเอกสาร A4 (หน้าปก + ตารางเซ็นชื่อ) ====================
 
-        function buildCoverSheetHTML(gradeObj) {
+        function renderCoverSheet(gradeObj) {
             const c = state.config;
             const theme = getThemeForGrade(gradeObj.grade);
-            const num = extractGradeNumber(gradeObj.grade);
             const oriClass = c.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait';
-            const patternClass = c.coverTheme === 'doodle' ? 'bg-grid-soft' : (c.coverTheme === 'cloud' ? 'bg-waves-soft' : 'bg-polka');
+            const bgPattern = c.coverTheme === 'doodle' ? 'bg-grid-soft' : (c.coverTheme === 'cloud' ? 'bg-waves-soft' : 'bg-polka');
             const scale = (c.coverScale || 100) / 100;
-            const roomsText = (gradeObj.rooms && gradeObj.rooms.length) ? gradeObj.rooms.join(' • ') : `ม.${num}`;
-            const daysListHtml = (gradeObj.days || []).map(d => `<div class="text-xs font-medium opacity-90">• ${escapeHtml(d.dateTitle)}</div>`).join('');
+            const roomsList = (gradeObj.rooms && gradeObj.rooms.length > 0) ? gradeObj.rooms.join(', ') : '-';
+            const daysList = (gradeObj.days || []).map(d => d.dateTitle);
 
             const logoHtml = c.logoDataUrl
-                ? `<img src="${c.logoDataUrl}" alt="Logo" class="w-24 h-24 object-contain mx-auto rounded-2xl bg-white/80 p-2 shadow-sm border" style="border-color:${theme.border};">`
-                : `<div class="w-24 h-24 rounded-3xl mx-auto flex items-center justify-center text-5xl shadow-sm border-2 bg-white/90" style="border-color:${theme.border};">${theme.emoji}</div>`;
+                ? `<img src="${c.logoDataUrl}" alt="School Logo" class="w-24 h-24 object-contain mx-auto drop-shadow-sm">`
+                : `<div class="w-24 h-24 rounded-full mx-auto flex items-center justify-center shadow-inner border-4" style="background:${theme.badgeBg}; border-color:${theme.border}; font-size:46px;">${theme.emoji}</div>`;
 
             return `
-                <section class="a4-sheet ${oriClass} a4-cover" style="font-family:${c.coverFontFamily};">
-                    <div class="flex-1 rounded-[24px] border-[3px] ${patternClass} p-8 flex flex-col justify-between relative overflow-hidden" style="background-color:${theme.bg}; border-color:${theme.border}; color:${theme.text};">
-                        <div class="text-center space-y-3" style="font-size:${scale}em;">
+                <section class="a4-sheet ${oriClass} a4-cover ${bgPattern}" style="background-color:${theme.bg}; font-family:${c.coverFontFamily}; color:${theme.text};">
+                    <div class="flex-1 rounded-[28px] border-4 p-8 flex flex-col justify-between relative overflow-hidden bg-white/75 backdrop-blur-sm" style="border-color:${theme.border};">
+                        <!-- มุมตกแต่งน่ารัก -->
+                        <div class="absolute -top-8 -right-8 w-36 h-36 rounded-full opacity-35" style="background:${theme.light};"></div>
+                        <div class="absolute -bottom-10 -left-10 w-44 h-44 rounded-full opacity-35" style="background:${theme.light};"></div>
+
+                        <div class="relative z-10 text-center space-y-3" style="font-size:${scale}em;">
                             ${logoHtml}
-                            <div class="font-bold text-xl tracking-wide pt-1">${escapeHtml(c.schoolName)}</div>
-                            <div class="inline-block px-5 py-1.5 rounded-full text-sm font-semibold border" style="background-color:${theme.badgeBg}; border-color:${theme.border}; color:${theme.accent};">
-                                ${escapeHtml(c.termYear)}
+                            <div class="inline-block px-5 py-1.5 rounded-full text-sm font-bold border" style="background:${theme.badgeBg}; border-color:${theme.border}; color:${theme.accent};">
+                                ${escapeHtml(c.schoolName)}
                             </div>
+                            <h2 class="font-bold tracking-wide pt-2" style="font-size:2.1em; color:${theme.accent}; line-height:1.25;">
+                                ${escapeHtml(c.coverTitle)}
+                            </h2>
+                            <p class="font-semibold text-slate-700" style="font-size:1.15em;">
+                                ${escapeHtml(c.examTitle)} • ${escapeHtml(c.termYear)}
+                            </p>
                         </div>
 
-                        <div class="text-center my-4 space-y-4" style="font-size:${scale}em;">
-                            <div class="inline-block px-8 py-4 rounded-3xl bg-white/90 shadow-sm border-2" style="border-color:${theme.border};">
-                                <div class="text-2xl sm:text-3xl font-bold" style="color:${theme.accent};">${escapeHtml(c.coverTitle)}</div>
-                                <div class="text-base font-semibold mt-1 opacity-85">${escapeHtml(c.examTitle)}</div>
+                        <div class="relative z-10 my-5 py-6 px-6 rounded-3xl border-2 text-center shadow-sm" style="background:${theme.bg}; border-color:${theme.border}; font-size:${scale}em;">
+                            <div class="text-sm font-semibold opacity-80">ระดับชั้น</div>
+                            <div class="font-extrabold mt-1" style="font-size:2.35em; color:${theme.accent};">
+                                ${escapeHtml(gradeObj.grade)}
                             </div>
-
-                            <div>
-                                <div class="inline-flex items-center gap-3 px-8 py-3 rounded-2xl text-white shadow-md font-bold text-2xl sm:text-3xl" style="background-color:${theme.accent};">
-                                    <span>${theme.emoji}</span>
-                                    <span>${escapeHtml(gradeObj.grade)}</span>
-                                    <span>${theme.emoji}</span>
-                                </div>
+                            <div class="mt-3 flex flex-wrap justify-center gap-2 text-xs font-semibold">
+                                <span class="px-3 py-1 rounded-full bg-white border" style="border-color:${theme.light}; color:${theme.text};">
+                                    ห้องเรียน: ${escapeHtml(roomsList)}
+                                </span>
+                                <span class="px-3 py-1 rounded-full bg-white border" style="border-color:${theme.light}; color:${theme.text};">
+                                    จำนวนวันสอบ: ${daysList.length} วัน
+                                </span>
                             </div>
-
-                            <div class="max-w-lg mx-auto bg-white/85 rounded-2xl p-4 border text-left space-y-2" style="border-color:${theme.light};">
-                                <div class="text-xs font-bold uppercase tracking-wider" style="color:${theme.accent};">ห้องเรียน (${(gradeObj.rooms || []).length} ห้อง)</div>
-                                <div class="text-sm font-semibold">${escapeHtml(roomsText)}</div>
-                                <div class="border-t pt-2 space-y-0.5" style="border-color:${theme.light};">
-                                    <div class="text-xs font-bold" style="color:${theme.accent};">กำหนดการวันสอบ</div>
-                                    ${daysListHtml}
-                                </div>
-                            </div>
+                            ${daysList.length > 0 ? `
+                                <div class="mt-3 text-xs text-slate-600 space-y-0.5">
+                                    ${daysList.map(dt => `<div>• ${escapeHtml(dt)}</div>`).join('')}
+                                </div>` : ''}
                         </div>
 
-                        <div class="text-center pt-4" style="font-size:${scale}em;">
-                            <div class="inline-block bg-white/80 px-8 py-3 rounded-2xl border" style="border-color:${theme.light};">
-                                <div class="text-sm font-bold">${escapeHtml(c.signatoryName)}</div>
-                                <div class="text-xs opacity-80">${escapeHtml(c.signatoryRole)}</div>
-                            </div>
+                        <div class="relative z-10 text-center pt-4 space-y-1" style="font-size:${scale}em;">
+                            <div class="w-56 border-b border-dashed mx-auto mb-2" style="border-color:${theme.border};"></div>
+                            <div class="font-bold text-sm" style="color:${theme.text};">${escapeHtml(c.signatoryName)}</div>
+                            <div class="text-xs text-slate-600">${escapeHtml(c.signatoryRole)}</div>
                         </div>
                     </div>
                 </section>`;
         }
 
-        function buildTableSheetHTML(gradeObj, dayObj, roomLabel) {
+        function renderExamSheet(gradeObj, dayObj, roomLabel) {
             const c = state.config;
             const oriClass = c.orientation === 'landscape' ? 'a4-landscape' : 'a4-portrait';
-            const pageKey = makePageKey(gradeObj.grade, dayObj.dateTitle, roomLabel);
-            const pageLabel = `${gradeObj.grade}${roomLabel ? ' ห้อง ' + roomLabel : ''} • ${dayObj.dateTitle}`;
-            const eff = getEffectivePageLayout(pageKey);
-            const cols = getActiveColumnsList();
+            const pageKey = `${gradeObj.grade}||${roomLabel || 'ALL'}||${dayObj.dateTitle}`;
+            const pageLabel = `${gradeObj.grade}${roomLabel ? ` (${roomLabel})` : ''} - ${dayObj.dateTitle}`;
+            const layout = getEffectiveLayout(pageKey);
+            const cols = getActiveColumns();
 
-            // คำนวณสัดส่วนคอลัมน์ให้รวมครบ 100% พอดีหน้ากระดาษ
-            let totalW = 0;
-            cols.forEach(col => { totalW += parseFloat(eff.colWidths[col.key] ?? 10); });
-            if (totalW <= 0) totalW = 100;
+            // คำนวณความกว้างรวมให้พอดี 100%
+            const rawWidths = cols.map(col => parseFloat(layout.colWidths[col.key]) || 10);
+            const totalW = rawWidths.reduce((a, b) => a + b, 0) || 100;
+            const normWidths = rawWidths.map(w => (w / totalW) * 100);
 
-            const colgroupHtml = `<colgroup>${cols.map(col => {
-                const pct = ((parseFloat(eff.colWidths[col.key] ?? 10) / totalW) * 100).toFixed(2);
-                return `<col style="width:${pct}%;">`;
-            }).join('')}</colgroup>`;
+            const colgroupHtml = `<colgroup>${normWidths.map(w => `<col style="width:${w.toFixed(2)}%;">`).join('')}</colgroup>`;
 
-            const theadHtml = `<thead><tr>${cols.map(col => `
-                <th style="padding:${Math.max(4, eff.rowPadding * 0.55)}px ${eff.cellPadX}px;">
-                    ${escapeHtml(col.label)}
-                    ${state.isAdmin ? `<div class="col-resize-handle no-print" onmousedown="startColDrag(event, '${escapeHtml(pageKey)}', '${col.key}')" title="ลากเพื่อปรับความกว้าง"></div>` : ''}
-                </th>`).join('')}</tr></thead>`;
+            const theadHtml = `
+                <thead>
+                    <tr>
+                        ${cols.map(col => `
+                            <th style="padding: ${Math.max(5, Math.round(layout.rowPadding * 0.65))}px ${layout.cellPadX}px; font-size:${c.tableFontSize}px;">
+                                ${escapeHtml(col.label)}
+                                ${state.isAdmin ? `<div class="col-resize-handle no-print" onmousedown="startColResize(event, '${escapeHtml(pageKey)}', '${escapeHtml(col.key)}')" title="ลากเพื่อปรับความกว้างคอลัมน์"></div>` : ''}
+                            </th>`).join('')}
+                    </tr>
+                </thead>`;
 
-            let seq = 0;
-            const dotLine = c.showSignDots ? '<div class="border-b border-dotted border-slate-500 w-[86%] mx-auto mt-3"></div>' : '';
+            let seqNum = 0;
+            const dotLine = c.showSignDots ? '<div style="border-bottom:1px dotted #64748b; width:88%; margin:12px auto 0 auto;"></div>' : '';
 
-            const tbodyHtml = `<tbody>${(dayObj.items || []).map(it => {
-                if (it.isBreak) {
-                    return `<tr class="break-row">
-                        <td colspan="${cols.length}" style="padding:${Math.max(4, eff.rowPadding * 0.55)}px ${eff.cellPadX}px;">
-                            ${it.time ? `(${escapeHtml(it.time)}) ` : ''}${escapeHtml(it.subject)}
-                        </td>
-                    </tr>`;
-                }
-                seq++;
-                const cellStyle = `padding:${eff.rowPadding}px ${eff.cellPadX}px;`;
-                const cells = cols.map(col => {
-                    if (col.key === 'seq') return `<td class="text-center font-medium" style="${cellStyle}">${seq}</td>`;
-                    if (col.key === 'time') return `<td class="text-center time-cell" style="${cellStyle}">${escapeHtml(it.time)}</td>`;
-                    if (col.key === 'room') return `<td class="text-center" style="${cellStyle}">${escapeHtml(it.room || roomLabel || '')}</td>`;
-                    if (col.key === 'code') return `<td class="text-center font-medium" style="${cellStyle}">${escapeHtml(it.code)}</td>`;
-                    if (col.key === 'subject') return `<td class="text-left" style="${cellStyle}">${escapeHtml(it.subject)}</td>`;
-                    if (col.key === 'teacher') return `<td class="text-left teacher-cell" style="${cellStyle}">${escapeHtml(it.teacher)}</td>`;
-                    if (col.key === 'signSend' || col.key === 'signReceive' || col.key === 'signReturn') {
-                        return `<td class="text-center" style="${cellStyle}">${dotLine}</td>`;
-                    }
-                    if (col.isCustom) {
-                        const content = col.customCol.type === 'dots' ? dotLine : '';
-                        return `<td class="text-center" style="${cellStyle}">${content}</td>`;
-                    }
-                    return `<td style="${cellStyle}"></td>`;
-                }).join('');
-                return `<tr>${cells}</tr>`;
-            }).join('')}</tbody>`;
+            const tbodyHtml = `
+                <tbody>
+                    ${(dayObj.items || []).map(item => {
+                        if (item.isBreak) {
+                            return `
+                                <tr class="break-row">
+                                    <td colspan="${cols.length}" style="padding:${Math.max(6, Math.round(layout.rowPadding * 0.6))}px ${layout.cellPadX}px; font-size:${c.tableFontSize}px;">
+                                        ${item.time && c.showTime ? `(${escapeHtml(item.time)}) ` : ''}${escapeHtml(item.subject || 'พักรับประทานอาหารกลางวัน')}
+                                    </td>
+                                </tr>`;
+                        }
+                        seqNum++;
+                        return `
+                            <tr>
+                                ${cols.map(col => {
+                                    const tdStyle = `padding:${layout.rowPadding}px ${layout.cellPadX}px; font-size:${c.tableFontSize}px;`;
+                                    if (col.key === 'seq') return `<td style="${tdStyle} text-align:center;">${seqNum}</td>`;
+                                    if (col.key === 'time') return `<td class="time-cell" style="${tdStyle} text-align:center;">${escapeHtml(item.time || '')}</td>`;
+                                    if (col.key === 'room') return `<td style="${tdStyle} text-align:center;">${escapeHtml(item.room || roomLabel || '')}</td>`;
+                                    if (col.key === 'code') return `<td style="${tdStyle} text-align:center;">${escapeHtml(item.code || '')}</td>`;
+                                    if (col.key === 'subject') return `<td style="${tdStyle} text-align:left;">${escapeHtml(item.subject || '')}</td>`;
+                                    if (col.key === 'teacher') return `<td class="teacher-cell" style="${tdStyle} text-align:left;">${escapeHtml(item.teacher || '')}</td>`;
+                                    if (col.key === 'signSend' || col.key === 'signReceive' || col.key === 'signReturn') {
+                                        return `<td style="${tdStyle} text-align:center;">${dotLine}</td>`;
+                                    }
+                                    // Custom Column
+                                    if (col.type === 'dots') return `<td style="${tdStyle} text-align:center;">${dotLine}</td>`;
+                                    if (col.type === 'blank') return `<td style="${tdStyle}"></td>`;
+                                    return `<td style="${tdStyle} text-align:center;">${escapeHtml(col.text || '')}</td>`;
+                                }).join('')}
+                            </tr>`;
+                    }).join('')}
+                </tbody>`;
 
             const isSelected = state.isAdmin && state.resizeScope === 'page' && state.selectedPageKey === pageKey;
-            const adminToolbar = state.isAdmin ? `
-                <div class="no-print flex items-center justify-end gap-1.5 mb-2 text-[11px]">
-                    <button onclick="selectPageForResize('${escapeHtml(pageKey)}', '${escapeHtml(pageLabel)}')" class="px-2 py-0.5 rounded-lg border ${isSelected ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'} font-semibold transition">
-                        <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i>ปรับขนาดหน้านี้
-                    </button>
-                    ${eff.hasOverride ? `
-                        <button onclick="applyPageLayoutToAll('${escapeHtml(pageKey)}')" class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold transition">คัดลอกไปทุกหน้า</button>
-                        <button onclick="resetSelectedPageLayout('${escapeHtml(pageKey)}')" class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 font-semibold transition">รีเซ็ตหน้านี้</button>
-                    ` : ''}
-                </div>` : '';
+            const sheetPadding = `${layout.margins.top}mm ${layout.margins.right}mm ${layout.margins.bottom}mm ${layout.margins.left}mm`;
 
             return `
-                <section class="a4-sheet ${oriClass} ${isSelected ? 'admin-selected-sheet' : ''}" style="font-family:${c.fontFamily}; padding:${eff.margins.top}mm ${eff.margins.right}mm ${eff.margins.bottom}mm ${eff.margins.left}mm;">
-                    ${adminToolbar}
-                    <div class="text-center mb-3 leading-snug">
-                        <div class="font-bold text-slate-900" style="font-size:${c.headerFontSize}px;">${escapeHtml(c.examTitle)}</div>
-                        <div class="font-semibold text-slate-800" style="font-size:${Math.max(12, c.headerFontSize - 2)}px;">${escapeHtml(c.schoolName)} • ${escapeHtml(c.termYear)}</div>
-                        <div class="mt-1 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-3 py-1 rounded-lg bg-slate-100 border border-slate-200 font-bold text-slate-800" style="font-size:${Math.max(12, c.tableFontSize + 1)}px;">
-                            <span>${escapeHtml(gradeObj.grade)}</span>
-                            ${roomLabel ? `<span class="text-indigo-700">ห้องเรียน: ${escapeHtml(roomLabel)}</span>` : ''}
-                            <span class="text-pink-700">${escapeHtml(dayObj.dateTitle)}</span>
+                <section class="a4-sheet ${oriClass} ${isSelected ? 'admin-selected-sheet' : ''}" style="padding:${sheetPadding}; font-family:${c.fontFamily}; color:#0f172a;">
+                    ${state.isAdmin ? `
+                        <div class="no-print absolute top-2 right-2 z-20 flex items-center gap-1">
+                            <button onclick="selectPageForResize('${escapeHtml(pageKey)}', '${escapeHtml(pageLabel)}')" class="px-2 py-1 rounded-lg bg-indigo-600/90 hover:bg-indigo-700 text-white text-[10px] font-semibold shadow-sm transition">
+                                <i class="fa-solid fa-up-right-and-down-left-from-center mr-1"></i>ปรับขนาดหน้านี้
+                            </button>
+                        </div>` : ''}
+
+                    <div class="text-center mb-3 space-y-0.5">
+                        <div class="font-bold" style="font-size:${c.headerFontSize}px; line-height:1.3;">${escapeHtml(c.examTitle)}</div>
+                        <div class="font-semibold text-slate-700" style="font-size:${Math.max(12, c.headerFontSize - 3)}px;">
+                            ${escapeHtml(c.schoolName)} • ${escapeHtml(c.termYear)}
+                        </div>
+                        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-1 font-bold text-slate-800" style="font-size:${Math.max(12, c.tableFontSize + 1)}px;">
+                            <span>ระดับชั้น: ${escapeHtml(gradeObj.grade)}</span>
+                            ${roomLabel ? `<span>ห้องเรียน: ${escapeHtml(roomLabel)}</span>` : ''}
+                            <span>${escapeHtml(dayObj.dateTitle)}</span>
                         </div>
                     </div>
 
-                    <table class="exam-table" style="font-size:${c.tableFontSize}px;">
+                    <table class="exam-table">
                         ${colgroupHtml}
                         ${theadHtml}
                         ${tbodyHtml}
@@ -2708,33 +2865,46 @@
             const badge = document.getElementById('page-counter-badge');
             if (!printArea) return;
 
-            const c = state.config;
-            const gradesToShow = state.filterGrade === 'ALL' ? state.data : state.data.filter(g => g.grade === state.filterGrade);
             const sheets = [];
+            const targetGrades = state.filterGrade === 'ALL'
+                ? state.data
+                : state.data.filter(g => g.grade === state.filterGrade);
 
-            gradesToShow.forEach(gradeObj => {
-                if (c.showCover) {
-                    sheets.push(buildCoverSheetHTML(gradeObj));
+            targetGrades.forEach(gObj => {
+                if (state.config.showCover) {
+                    sheets.push(renderCoverSheet(gObj));
                 }
 
-                const days = (gradeObj.days || []).filter(d => state.filterDay === 'ALL' || d.dateTitle === state.filterDay);
-                if (c.splitMode === 'room_day') {
-                    const rooms = ((gradeObj.rooms && gradeObj.rooms.length) ? gradeObj.rooms : [`ม.${extractGradeNumber(gradeObj.grade)}/1`])
+                const days = (gObj.days || []).filter(d => state.filterDay === 'ALL' || d.dateTitle === state.filterDay);
+                if (state.config.splitMode === 'room_day') {
+                    const rooms = ((gObj.rooms && gObj.rooms.length > 0) ? gObj.rooms : [`ม.${extractGradeNumber(gObj.grade)}/1`])
                         .filter(r => state.filterRoom === 'ALL' || r === state.filterRoom);
 
-                    if (c.sortOrder === 'room_then_day') {
-                        rooms.forEach(room => days.forEach(day => sheets.push(buildTableSheetHTML(gradeObj, day, room))));
+                    if (state.config.sortOrder === 'room_then_day') {
+                        rooms.forEach(room => {
+                            days.forEach(dObj => sheets.push(renderExamSheet(gObj, dObj, room)));
+                        });
                     } else {
-                        days.forEach(day => rooms.forEach(room => sheets.push(buildTableSheetHTML(gradeObj, day, room))));
+                        days.forEach(dObj => {
+                            rooms.forEach(room => sheets.push(renderExamSheet(gObj, dObj, room)));
+                        });
                     }
                 } else {
-                    days.forEach(day => sheets.push(buildTableSheetHTML(gradeObj, day, '')));
+                    days.forEach(dObj => sheets.push(renderExamSheet(gObj, dObj, '')));
                 }
             });
 
             printArea.innerHTML = sheets.length
                 ? sheets.join('')
-                : `<div class="bg-white rounded-2xl p-8 text-center text-slate-500 shadow-sm">ไม่พบเอกสารตามเงื่อนไขที่เลือก</div>`;
+                : (state.data.length === 0
+                    ? `<div class="bg-white rounded-2xl p-10 text-center text-slate-500 shadow-sm max-w-md mx-auto space-y-3 border border-slate-200">
+                            <div class="w-14 h-14 rounded-full bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto text-2xl">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                            </div>
+                            <div class="font-bold text-slate-700 text-base">ยังไม่มีข้อมูลตารางสอบ</div>
+                            <p class="text-xs text-slate-500">ล้างข้อมูลเรียบร้อยแล้ว กรุณาอัปโหลดไฟล์ Excel ชุดใหม่ในแถบ "ข้อมูล" ด้านซ้ายมือ</p>
+                       </div>`
+                    : `<div class="bg-white rounded-2xl p-8 text-center text-slate-500 shadow-sm">ไม่พบเอกสารตามเงื่อนไขที่เลือก</div>`);
 
             if (badge) badge.textContent = `ทั้งหมด ${sheets.length} หน้า`;
             setTimeout(updatePreviewZoom, 30);
@@ -2742,77 +2912,127 @@
 
         function updatePreviewZoom() {
             const container = document.getElementById('preview-container');
-            const wrapper = document.getElementById('print-area');
-            if (!container || !wrapper) return;
-            const sheetPx = state.config.orientation === 'landscape' ? 1122 : 794;
-            const avail = container.clientWidth - 32;
-            const scale = avail < sheetPx ? Math.max(0.32, avail / sheetPx) : 1;
-            wrapper.style.transform = scale < 1 ? `scale(${scale})` : 'none';
+            const printArea = document.getElementById('print-area');
+            if (!container || !printArea) return;
+
+            const sheetWidthPx = state.config.orientation === 'landscape' ? 1122 : 794;
+            const availWidth = container.clientWidth - 32;
+            const scale = availWidth < sheetWidthPx ? Math.max(0.32, availWidth / sheetWidthPx) : 1;
+            printArea.style.transform = scale < 1 ? `scale(${scale})` : 'none';
+        }
+
+        // ==================== สั่งพิมพ์ & ส่งออก PDF ====================
+
+        function handlePrint() {
+            if (!state.data || state.data.length === 0) {
+                showToast('ยังไม่มีข้อมูลสำหรับสั่งพิมพ์', 'warning');
+                return;
+            }
+            window.print();
+        }
+
+        async function handleExportPDF() {
+            if (!state.data || state.data.length === 0) {
+                showToast('ยังไม่มีข้อมูลสำหรับส่งออก PDF', 'warning');
+                return;
+            }
+            const printArea = document.getElementById('print-area');
+            const btn = document.getElementById('btn-export-pdf');
+            if (!printArea || typeof html2pdf === 'undefined') {
+                window.print();
+                return;
+            }
+
+            const prevTransform = printArea.style.transform;
+            printArea.style.transform = 'none';
+            printArea.classList.add('pdf-export-mode');
+            if (btn) btn.disabled = true;
+            showToast('กำลังสร้างไฟล์ PDF กรุณารอสักครู่...', 'info');
+
+            try {
+                const ori = state.config.orientation === 'landscape' ? 'landscape' : 'portrait';
+                const filename = `ใบเซ็นรับส่งข้อสอบ_${state.config.academicTerm || ''}_${state.config.academicYear || ''}.pdf`.replace(/\s+/g, '_');
+                await html2pdf().set({
+                    margin: 0,
+                    filename,
+                    image: { type: 'jpeg', quality: 0.96 },
+                    html2canvas: { scale: 2, useCORS: true, logging: false },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: ori },
+                    pagebreak: { mode: ['css', 'legacy'] }
+                }).from(printArea).save();
+                showToast('ดาวน์โหลดไฟล์ PDF เรียบร้อยแล้ว', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('สร้าง PDF ไม่สำเร็จ แนะนำให้ใช้ปุ่ม "พิมพ์ / บันทึก PDF"', 'error');
+            } finally {
+                printArea.classList.remove('pdf-export-mode');
+                printArea.style.transform = prevTransform;
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        // ==================== ซิงค์ค่า Config ลงฟอร์ม & เริ่มต้นระบบ ====================
+
+        function syncConfigInputs() {
+            const c = state.config;
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+            const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+
+            setVal('cfg-school-name', c.schoolName);
+            setVal('cfg-exam-title', c.examTitle);
+            setVal('cfg-term-year', c.termYear);
+            setVal('cfg-cover-title', c.coverTitle);
+            setVal('cfg-signatory-name', c.signatoryName);
+            setVal('cfg-signatory-role', c.signatoryRole);
+            setVal('cfg-footer-note', c.footerNote);
+            setVal('cfg-app-name', c.appName);
+
+            setVal('cfg-font-family', c.fontFamily);
+            setVal('cfg-cover-font', c.coverFontFamily);
+            setVal('cfg-table-font', c.tableFontSize);
+            setVal('cfg-header-font', c.headerFontSize);
+            setVal('cfg-row-padding', c.rowPadding);
+            setVal('cfg-cover-scale', c.coverScale);
+
+            document.getElementById('val-table-font').textContent = `${c.tableFontSize} px`;
+            document.getElementById('val-header-font').textContent = `${c.headerFontSize} px`;
+            document.getElementById('val-row-padding').textContent = `${c.rowPadding} px`;
+            document.getElementById('val-cover-scale').textContent = `${c.coverScale}%`;
+
+            setChk('cfg-show-cover', c.showCover);
+            setChk('cfg-show-time', c.showTime);
+            setChk('cfg-show-room', c.showRoom);
+            setChk('cfg-show-teacher', c.showTeacher);
+            setChk('cfg-show-dots', c.showSignDots);
+
+            setVal('archive-year-input', c.academicYear);
+            setVal('archive-term-select', c.academicTerm);
+            setVal('archive-period-select', c.examPeriod);
+
+            updateDynamicPageStyle();
+            updateOrientationButtons();
+            updateCoverThemeButtons();
+            updateSplitButtons();
+            renderColorPalettes();
+            renderLayoutControls();
+            updateGasUiStatus();
         }
 
         function renderAll() {
             renderDataEditor();
             renderFilters();
             renderPreview();
-            if (state.isAdmin) {
-                renderColorPalettes();
-                renderLayoutControls();
-                renderArchiveList();
-            }
+            renderArchiveList();
         }
-
-        // ==================== สั่งพิมพ์และส่งออก PDF ====================
-
-        function handlePrint() {
-            window.print();
-        }
-
-        async function handleExportPDF() {
-            const btn = document.getElementById('btn-export-pdf');
-            const printArea = document.getElementById('print-area');
-            if (!printArea || !printArea.children.length) return;
-
-            const oldHtml = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>กำลังสร้าง PDF...</span>';
-
-            const prevTransform = printArea.style.transform;
-            printArea.style.transform = 'none';
-            document.body.classList.add('pdf-export-mode');
-
-            try {
-                const opt = {
-                    margin: 0,
-                    filename: `ใบเซ็นรับส่งข้อสอบ_${state.config.academicTerm || ''}_${state.config.academicYear || ''}.pdf`,
-                    image: { type: 'jpeg', quality: 0.96 },
-                    html2canvas: { scale: 2, useCORS: true, logging: false },
-                    jsPDF: { unit: 'mm', format: 'a4', orientation: state.config.orientation },
-                    pagebreak: { mode: ['css', 'legacy'] }
-                };
-                await html2pdf().set(opt).from(printArea).save();
-                showToast('ดาวน์โหลดไฟล์ PDF เรียบร้อยแล้ว', 'success');
-            } catch (err) {
-                showToast('สร้าง PDF ไม่สำเร็จ แนะนำใช้ปุ่ม "พิมพ์ / บันทึก PDF" แทน', 'error');
-            } finally {
-                document.body.classList.remove('pdf-export-mode');
-                printArea.style.transform = prevTransform;
-                btn.disabled = false;
-                btn.innerHTML = oldHtml;
-            }
-        }
-
-        // ==================== เริ่มต้นแอปพลิเคชัน ====================
 
         window.addEventListener('resize', updatePreviewZoom);
 
         window.onload = function () {
             loadLocalCache();
+            syncConfigInputs();
             applyWebTheme();
             applyAppIdentity();
-            updatePageOrientationCSS();
-            syncConfigInputs();
-            updateAdminUI();
-            updateGoogleSheetsModeUI();
+            applyAdminUi();
             renderAll();
             syncFromGoogleSheets();
         };
