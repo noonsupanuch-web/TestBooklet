@@ -1,0 +1,2205 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="appPageTitle">ระบบใบเซ็นรับ-ส่งข้อสอบ</title>
+    <link id="appFavicon" rel="icon" type="image/png" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%234f46e5'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white'>📋</text></svg>">
+    <link id="appAppleIcon" rel="apple-touch-icon" href="">
+    <link id="appManifest" rel="manifest" href="">
+    <meta name="theme-color" id="appThemeColor" content="#4f46e5">
+
+    <!-- Google Fonts ภาษาไทย -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Mali:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS สำหรับอ่านและสร้างไฟล์ Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2pdf สำหรับส่งออก PDF โดยตรง -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --brand: #4f46e5;
+            --brand-dark: #3730a3;
+            --brand-soft: #eef2ff;
+            --doc-font: 'Sarabun', sans-serif;
+            --doc-size: 13px;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Prompt', 'Sarabun', sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            margin: 0;
+        }
+
+        /* แถบเลื่อนเรียบร้อย */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* หน้ากระดาษ A4 พรีวิว */
+        .a4-page {
+            background: #ffffff;
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto 24px auto;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+            border-radius: 6px;
+            position: relative;
+            overflow: hidden;
+            font-family: var(--doc-font);
+            font-size: var(--doc-size);
+            color: #0f172a;
+            page-break-after: always;
+            break-after: page;
+        }
+        .a4-page.landscape {
+            width: 297mm;
+            min-height: 210mm;
+        }
+
+        /* ตารางใบเซ็นรับ-ส่งข้อสอบ */
+        .exam-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: var(--doc-size);
+            font-family: var(--doc-font);
+        }
+        .exam-table th, .exam-table td {
+            border: 1px solid #334155;
+            vertical-align: middle;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.35;
+        }
+        .exam-table th {
+            background: #f1f5f9;
+            font-weight: 700;
+            text-align: center;
+            position: relative;
+            user-select: none;
+        }
+        .col-time {
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.2px;
+            text-align: center;
+        }
+        .col-teacher {
+            font-size: 0.94em;
+            line-height: 1.28;
+        }
+        .sig-dots {
+            border-bottom: 1px dotted #475569;
+            width: 86%;
+            margin: 14px auto 2px auto;
+            height: 1px;
+        }
+
+        /* ตัวลากขยายคอลัมน์สำหรับแอดมิน */
+        .col-resizer {
+            position: absolute;
+            top: 0;
+            right: -3px;
+            width: 6px;
+            height: 100%;
+            cursor: col-resize;
+            z-index: 20;
+            background: transparent;
+            transition: background 0.15s;
+        }
+        .col-resizer:hover, .col-resizer.active {
+            background: var(--brand);
+            opacity: 0.7;
+        }
+
+        /* ปุ่มจัดการเฉพาะหน้าบนพรีวิว */
+        .page-admin-bar {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            z-index: 30;
+            display: flex;
+            gap: 6px;
+        }
+
+        /* ปุ่มสีธีม */
+        .btn-brand {
+            background: var(--brand);
+            color: #ffffff;
+            transition: filter 0.15s, transform 0.1s;
+        }
+        .btn-brand:hover { filter: brightness(0.92); }
+        .btn-brand:active { transform: scale(0.98); }
+
+        .tab-btn.active {
+            background: var(--brand);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+        }
+
+        /* พิมพ์ A4 คมชัด */
+        @media print {
+            @page {
+                margin: 0;
+                size: A4;
+            }
+            body {
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print, #topHeader, #adminSidebar, #viewerFilterBar, .page-admin-bar, .col-resizer, #toastContainer, #modalBackdrop {
+                display: none !important;
+            }
+            #mainLayout {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            #previewScrollArea {
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                height: auto !important;
+                background: #ffffff !important;
+            }
+            .a4-page {
+                box-shadow: none !important;
+                margin: 0 !important;
+                border-radius: 0 !important;
+                width: 210mm !important;
+                min-height: 297mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+            .a4-page.landscape {
+                width: 297mm !important;
+                min-height: 210mm !important;
+            }
+            .a4-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- ==================== แถบด้านบน (Header) ==================== -->
+    <header id="topHeader" class="no-print bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 z-30 shadow-sm">
+        <div class="flex items-center gap-3">
+            <img id="headerAppIcon" src="" alt="" class="w-9 h-9 rounded-xl object-cover shadow-sm hidden border border-slate-200">
+            <div id="headerAppEmoji" class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-sm" style="background: var(--brand);">📋</div>
+            <div>
+                <h1 id="headerAppName" class="font-bold text-slate-800 text-base leading-tight">ระบบใบเซ็นรับ-ส่งข้อสอบ</h1>
+                <div class="flex items-center gap-2 text-xs text-slate-500">
+                    <span id="syncStatusDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="syncStatusText">กำลังเชื่อมต่อ Google Sheets...</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- ปุ่มรีเฟรชข้อมูลจาก Google Sheets -->
+            <button onclick="syncFromCloud(true)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5" title="ดึงข้อมูลล่าสุดจาก Google Sheets">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">อัปเดตข้อมูล</span>
+            </button>
+
+            <!-- ปุ่มเผยแพร่ (เฉพาะแอดมิน) -->
+            <button id="btnPublishCloud" onclick="publishToCloud()" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                <span>เผยแพร่ขึ้น Sheets</span>
+            </button>
+
+            <!-- ปุ่มพิมพ์ / บันทึก PDF -->
+            <button onclick="window.print()" class="btn-brand px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                <span>พิมพ์ / บันทึก PDF</span>
+            </button>
+
+            <!-- ปุ่มดาวน์โหลด PDF -->
+            <button onclick="exportToPdf()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">ดาวน์โหลด PDF</span>
+            </button>
+
+            <!-- ปุ่มเข้าสู่ระบบ / ออกจากระบบแอดมิน -->
+            <button id="btnAdminLogin" onclick="openLoginModal()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+                <span>เข้าสู่ระบบแอดมิน</span>
+            </button>
+            <button id="btnAdminLogout" onclick="logoutAdmin()" class="hidden px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span>แอดมิน (ออก)</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== พื้นที่หลัก ==================== -->
+    <div id="mainLayout" class="flex-1 flex overflow-hidden">
+
+        <!-- ==================== แผงควบคุมแอดมินด้านซ้าย (ซ่อนเมื่อเป็นผู้เข้าชม) ==================== -->
+        <aside id="adminSidebar" class="no-print hidden w-[360px] lg:w-[390px] bg-white border-r border-slate-200 flex-col shrink-0 overflow-hidden z-20">
+            <!-- แท็บเมนูแอดมิน -->
+            <div class="p-2 bg-slate-50 border-b border-slate-200 grid grid-cols-4 gap-1 shrink-0">
+                <button onclick="switchAdminTab('data')" id="tabBtn-data" class="tab-btn active py-2 px-1 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 transition">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span>ข้อมูล/Excel</span>
+                </button>
+                <button onclick="switchAdminTab('layout')" id="tabBtn-layout" class="tab-btn py-2 px-1 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 text-slate-600 hover:bg-slate-200/70 transition">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    <span>ตาราง/อักษร</span>
+                </button>
+                <button onclick="switchAdminTab('cover')" id="tabBtn-cover" class="tab-btn py-2 px-1 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 text-slate-600 hover:bg-slate-200/70 transition">
+                    <i data-lucide="palette" class="w-4 h-4"></i>
+                    <span>หน้าปก/ธีม</span>
+                </button>
+                <button onclick="switchAdminTab('archive')" id="tabBtn-archive" class="tab-btn py-2 px-1 rounded-lg text-[11px] font-semibold flex flex-col items-center gap-1 text-slate-600 hover:bg-slate-200/70 transition">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                    <span>คลังเทอม/ปี</span>
+                </button>
+            </div>
+
+            <!-- เนื้อหาแต่ละแท็บ -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+                <!-- ===== แท็บ 1: ข้อมูล / นำเข้า Excel ===== -->
+                <div id="tabPanel-data" class="space-y-4">
+                    <div class="p-3.5 rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 text-center space-y-2">
+                        <div class="text-xs font-semibold text-indigo-900">นำเข้าตารางสอบจากไฟล์ Excel (.xlsx, .xls, .csv)</div>
+                        <p class="text-[11px] text-slate-500">รองรับคอลัมน์ ระดับชั้น, ห้องเรียน, วันสอบ, เวลาสอบ, รหัสวิชา, รายวิชา, ครูผู้สอน</p>
+                        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelImport(event)">
+                        <div class="flex flex-wrap justify-center gap-2 pt-1">
+                            <button onclick="document.getElementById('excelFileInput').click()" class="btn-brand px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> เลือกไฟล์ Excel
+                            </button>
+                            <button onclick="downloadSampleExcel()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> ไฟล์ตัวอย่าง
+                            </button>
+                            <button onclick="loadDemoAllGrades()" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-medium">
+                                ตัวอย่าง ม.1–ม.6
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- เลือกระดับชั้นที่จะแก้ไข -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">จัดการระดับชั้นและห้องเรียน</label>
+                            <button onclick="addNewGrade()" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ เพิ่มระดับชั้น</button>
+                        </div>
+                        <select id="editGradeSelect" onchange="renderGradeEditor()" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white font-semibold"></select>
+
+                        <div class="space-y-1.5">
+                            <label class="text-[11px] font-medium text-slate-600">รายชื่อห้องเรียน (คั่นด้วยเครื่องหมายจุลภาค ,)</label>
+                            <input id="editRoomsInput" type="text" oninput="updateCurrentGradeRooms()" placeholder="เช่น ม.1/1, ม.1/2, ม.1/3" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                            <div class="flex items-center gap-2 pt-0.5">
+                                <input id="autoRoomCount" type="number" min="1" max="20" value="3" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white text-center">
+                                <button onclick="autoGenerateRooms()" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-medium">สร้างห้องอัตโนมัติ</button>
+                                <button onclick="deleteCurrentGrade()" class="ml-auto text-[11px] text-rose-600 hover:underline">ลบชั้นนี้</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- รายการวันสอบและรายวิชา -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700">วันสอบและรายวิชา</span>
+                            <button onclick="addDayToCurrentGrade()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">+ เพิ่มวันสอบ</button>
+                        </div>
+                        <div id="daysEditorContainer" class="space-y-3"></div>
+                    </div>
+                </div>
+
+                <!-- ===== แท็บ 2: ปรับตาราง / ขยายช่อง / ตัวอักษร ===== -->
+                <div id="tabPanel-layout" class="hidden space-y-4">
+                    <!-- โหมดการปรับขนาด -->
+                    <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-2">
+                        <div class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> ขอบเขตการขยายช่องตาราง
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button id="scopeAllBtn" onclick="setLayoutScope('all')" class="py-1.5 px-2 rounded-lg text-xs font-semibold border transition">ขยายพร้อมกันทุกหน้า</button>
+                            <button id="scopePageBtn" onclick="setLayoutScope('page')" class="py-1.5 px-2 rounded-lg text-xs font-semibold border transition">ปรับเฉพาะหน้านี้</button>
+                        </div>
+                        <div id="pageScopeSelectWrap" class="hidden space-y-1.5 pt-1">
+                            <select id="layoutTargetPageSelect" onchange="syncLayoutInputsFromTarget()" class="w-full rounded-lg border border-indigo-300 px-2 py-1.5 text-xs bg-white"></select>
+                            <div class="flex gap-1.5">
+                                <button onclick="copyPageLayoutToAll()" class="flex-1 py-1 px-2 rounded-lg bg-indigo-600 text-white text-[11px] font-medium hover:bg-indigo-700">คัดลอกขนาดนี้ไปทุกหน้า</button>
+                                <button onclick="resetCurrentPageLayout()" class="py-1 px-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-medium hover:bg-slate-50">รีเซ็ตหน้านี้</button>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-indigo-700">💡 เคล็ดลับ: แอดมินสามารถคลิกลากเส้นขอบหัวตารางบนหน้าพรีวิวเพื่อขยายคอลัมน์ได้โดยตรง</p>
+                    </div>
+
+                    <!-- ฟอนต์และกระดาษ -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="text-xs font-bold text-slate-700">ตัวอักษรและกระดาษ A4</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[11px] text-slate-600">แบบอักษร</label>
+                                <select id="cfgFontFamily" onchange="updateConfig('fontFamily', this.value)" class="w-full mt-0.5 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                                    <option value="'Sarabun', sans-serif">Sarabun (ราชการ)</option>
+                                    <option value="'Prompt', sans-serif">Prompt (ทันสมัย)</option>
+                                    <option value="'Kanit', sans-serif">Kanit (อ่านง่าย)</option>
+                                    <option value="'Mali', cursive">Mali (ลายมือน่ารัก)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[11px] text-slate-600">แนวกระดาษ</label>
+                                <select id="cfgOrientation" onchange="updateConfig('orientation', this.value)" class="w-full mt-0.5 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                                    <option value="portrait">A4 แนวตั้ง</option>
+                                    <option value="landscape">A4 แนวนอน</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] text-slate-600">
+                                <span>ขนาดตัวอักษรตาราง</span>
+                                <span id="lblFontSize" class="font-bold text-indigo-600">13px</span>
+                            </div>
+                            <input id="cfgFontSize" type="range" min="10" max="18" step="0.5" value="13" oninput="updateConfig('fontSize', parseFloat(this.value))" class="w-full accent-indigo-600">
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+                            <label class="flex items-center gap-1.5"><input id="chkShowTime" type="checkbox" onchange="updateConfig('showTimeCol', this.checked)" class="accent-indigo-600"> แสดงช่องเวลาสอบ</label>
+                            <label class="flex items-center gap-1.5"><input id="chkShowTeacher" type="checkbox" onchange="updateConfig('showTeacherCol', this.checked)" class="accent-indigo-600"> แสดงครูผู้สอน</label>
+                            <label class="flex items-center gap-1.5"><input id="chkShowRoom" type="checkbox" onchange="updateConfig('showRoomCol', this.checked)" class="accent-indigo-600"> แสดงคอลัมน์ห้องสอบ</label>
+                            <label class="flex items-center gap-1.5"><input id="chkShowDots" type="checkbox" onchange="updateConfig('showSigDots', this.checked)" class="accent-indigo-600"> แสดงเส้นประเซ็นชื่อ</label>
+                        </div>
+                    </div>
+
+                    <!-- ระยะขอบ 4 ด้าน + ความสูงแถว -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700">ขอบกระดาษ 4 ด้าน & ขนาดช่อง</span>
+                            <button onclick="resetLayoutMetrics()" class="text-[10px] text-indigo-600 hover:underline">ค่าเริ่มต้น</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-[11px]">
+                            <div>
+                                <div class="flex justify-between"><span>ขอบบน</span><span id="lblMarginTop" class="font-semibold">12mm</span></div>
+                                <input id="rngMarginTop" type="range" min="5" max="30" value="12" oninput="updateLayoutMetric('marginTop', Number(this.value))" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><span>ขอบล่าง</span><span id="lblMarginBottom" class="font-semibold">12mm</span></div>
+                                <input id="rngMarginBottom" type="range" min="5" max="30" value="12" oninput="updateLayoutMetric('marginBottom', Number(this.value))" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><span>ขอบซ้าย</span><span id="lblMarginLeft" class="font-semibold">10mm</span></div>
+                                <input id="rngMarginLeft" type="range" min="5" max="25" value="10" oninput="updateLayoutMetric('marginLeft', Number(this.value))" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><span>ขอบขวา</span><span id="lblMarginRight" class="font-semibold">10mm</span></div>
+                                <input id="rngMarginRight" type="range" min="5" max="25" value="10" oninput="updateLayoutMetric('marginRight', Number(this.value))" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><span>ความสูงช่องเซ็น</span><span id="lblRowHeight" class="font-semibold">44px</span></div>
+                                <input id="rngRowHeight" type="range" min="28" max="85" value="44" oninput="updateLayoutMetric('rowHeight', Number(this.value))" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><span>ช่องไฟซ้าย-ขวา</span><span id="lblCellPadX" class="font-semibold">5px</span></div>
+                                <input id="rngCellPadX" type="range" min="2" max="14" value="5" oninput="updateLayoutMetric('cellPadX', Number(this.value))" class="w-full accent-indigo-600">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ความกว้างแต่ละคอลัมน์ (%) -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700">ความกว้างคอลัมน์ (%)</span>
+                            <button onclick="equalizeSigColumns()" class="text-[10px] px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold hover:bg-indigo-200">ปรับ 3 ช่องเซ็นเท่ากัน</button>
+                        </div>
+                        <div id="colWidthsContainer" class="space-y-1.5 text-[11px]"></div>
+                    </div>
+
+                    <!-- เพิ่มช่องคอลัมน์กำหนดเอง -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="text-xs font-bold text-slate-700">เพิ่มช่องคอลัมน์กำหนดเอง</div>
+                        <div class="grid grid-cols-12 gap-1.5">
+                            <input id="newCustomColLabel" type="text" placeholder="ชื่อคอลัมน์ เช่น หมายเหตุ" class="col-span-6 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                            <select id="newCustomColType" class="col-span-4 rounded-lg border border-slate-300 px-1.5 py-1.5 text-xs bg-white">
+                                <option value="dots">เส้นประเซ็น</option>
+                                <option value="blank">ช่องว่าง</option>
+                                <option value="text">ข้อความ</option>
+                            </select>
+                            <button onclick="addCustomColumn()" class="col-span-2 btn-brand rounded-lg text-xs font-bold">+</button>
+                        </div>
+                        <div id="customColsList" class="space-y-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- ===== แท็บ 3: หน้าปก / ธีมสีเว็บ / ไอคอนแอพ ===== -->
+                <div id="tabPanel-cover" class="hidden space-y-4">
+                    <!-- ข้อมูลหัวเอกสารและหน้าปก -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                        <div class="text-xs font-bold text-slate-700">ข้อมูลเอกสาร & การแยกหน้า</div>
+                        <input id="cfgSchoolName" type="text" oninput="updateConfig('schoolName', this.value)" placeholder="ชื่อโรงเรียน" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="cfgExamPeriod" type="text" oninput="updateConfig('examPeriod', this.value)" placeholder="สอบกลางภาค / ปลายภาค" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                            <div class="flex gap-1">
+                                <input id="cfgTerm" type="text" oninput="updateConfig('academicTerm', this.value)" placeholder="เทอม" class="w-1/2 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white text-center">
+                                <input id="cfgYear" type="text" oninput="updateConfig('academicYear', this.value)" placeholder="ปี พ.ศ." class="w-1/2 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white text-center">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <div>
+                                <label class="text-[11px] text-slate-600">โหมดแยกแผ่น</label>
+                                <select id="cfgSplitMode" onchange="updateConfig('splitMode', this.value)" class="w-full mt-0.5 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                                    <option value="room_day">1 ห้อง + 1 วันสอบ</option>
+                                    <option value="day_only">แยกเฉพาะวันสอบ</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[11px] text-slate-600">เรียงลำดับหน้า</label>
+                                <select id="cfgSortOrder" onchange="updateConfig('sortOrder', this.value)" class="w-full mt-0.5 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                                    <option value="by_room">เรียงตามห้องเรียน</option>
+                                    <option value="by_day">เรียงตามวันที่สอบ</option>
+                                </select>
+                            </div>
+                        </div>
+                        <label class="flex items-center gap-2 text-xs pt-1">
+                            <input id="chkShowCovers" type="checkbox" onchange="updateConfig('showCovers', this.checked)" class="accent-indigo-600">
+                            <span>แสดงหน้าปกน่ารักแยกแต่ละระดับชั้น</span>
+                        </label>
+                    </div>
+
+                    <!-- สไตล์หน้าปกและฐานสี 24 สี -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="text-xs font-bold text-slate-700">ออกแบบหน้าปก & ฐานสี 24 เฉดสี</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button onclick="updateConfig('coverStyle', 'pastel')" id="covStyle-pastel" class="cov-style-btn py-1.5 px-1 rounded-lg border text-[11px] font-semibold">พาสเทลสดใส</button>
+                            <button onclick="updateConfig('coverStyle', 'stationery')" id="covStyle-stationery" class="cov-style-btn py-1.5 px-1 rounded-lg border text-[11px] font-semibold">เครื่องเขียนคิ้วท์</button>
+                            <button onclick="updateConfig('coverStyle', 'cloud')" id="covStyle-cloud" class="cov-style-btn py-1.5 px-1 rounded-lg border text-[11px] font-semibold">ก้อนเมฆละมุน</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-1.5 pt-1">
+                            <button onclick="updateConfig('coverColorMode', 'uniform')" id="covMode-uniform" class="py-1.5 px-2 rounded-lg border text-[11px] font-semibold">สีเดียวกันทุก ม.</button>
+                            <button onclick="updateConfig('coverColorMode', 'per_grade')" id="covMode-per_grade" class="py-1.5 px-2 rounded-lg border text-[11px] font-semibold">แยกสีแต่ละ ม.</button>
+                        </div>
+
+                        <div id="coverGradeTargetWrap" class="hidden">
+                            <label class="text-[11px] text-slate-600">เลือกระดับชั้นที่ต้องการเปลี่ยนสีปก:</label>
+                            <select id="coverGradeColorSelect" onchange="renderColorPalettes()" class="w-full mt-0.5 rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white"></select>
+                        </div>
+
+                        <!-- ฐานสีหน้าปก 24 สี -->
+                        <div id="coverPaletteGrid" class="grid grid-cols-8 gap-1.5 pt-1"></div>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[11px] text-slate-600">หรือเลือกสีอิสระ:</span>
+                            <input id="coverCustomColorPicker" type="color" onchange="applyCoverColor(this.value)" class="w-10 h-7 rounded cursor-pointer border border-slate-300">
+                        </div>
+
+                        <!-- อัปโหลดตราโรงเรียน -->
+                        <div class="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-medium text-slate-700">ตราสัญลักษณ์โรงเรียน</span>
+                            <div class="flex gap-1.5">
+                                <input id="logoFileInput" type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                                <button onclick="document.getElementById('logoFileInput').click()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-medium">อัปโหลดตรา</button>
+                                <button onclick="updateConfig('schoolLogo', '')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[11px]">ลบ</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ธีมสีเว็บไซต์ -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                        <div class="text-xs font-bold text-slate-700">ธีมสีเว็บแอปพลิเคชัน</div>
+                        <div id="webThemeGrid" class="grid grid-cols-8 gap-1.5"></div>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[11px] text-slate-600">สีธีมเว็บอิสระ:</span>
+                            <input id="webThemeCustomPicker" type="color" onchange="updateConfig('webThemeColor', this.value)" class="w-10 h-7 rounded cursor-pointer border border-slate-300">
+                        </div>
+                    </div>
+
+                    <!-- อัปโหลดไอคอนแอพ (คอมและมือถือ) -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                        <div class="text-xs font-bold text-slate-700">ชื่อและไอคอนแอพ (บันทึกบนคอม/มือถือ)</div>
+                        <input id="cfgAppName" type="text" oninput="updateConfig('appName', this.value)" placeholder="ชื่อแอพ" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                        <div class="flex items-center gap-3 pt-1">
+                            <div id="appIconPreviewBox" class="w-12 h-12 rounded-2xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden text-xl shrink-0">📋</div>
+                            <div class="flex-1 space-y-1">
+                                <input id="appIconFileInput" type="file" accept="image/*" class="hidden" onchange="handleAppIconUpload(event)">
+                                <div class="flex gap-1.5">
+                                    <button onclick="document.getElementById('appIconFileInput').click()" class="btn-brand px-2.5 py-1 rounded-lg text-[11px] font-semibold">อัปโหลดไอคอน</button>
+                                    <button onclick="updateConfig('appIcon', '')" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-rose-600 text-[11px]">ลบ</button>
+                                </div>
+                                <p class="text-[10px] text-slate-500">ปรับขนาดเป็น 512×512 PNG อัตโนมัติสำหรับหน้าจอโฮม</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== แท็บ 4: คลังข้อมูลรายเทอม/รายปี & Google Sheets ===== -->
+                <div id="tabPanel-archive" class="hidden space-y-4">
+                    <!-- การเชื่อมต่อ Google Sheets Web App URL -->
+                    <div class="bg-emerald-50/70 p-3 rounded-xl border border-emerald-200 space-y-2">
+                        <div class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                            <i data-lucide="link" class="w-3.5 h-3.5"></i> เชื่อมต่อ Google Sheets (Apps Script)
+                        </div>
+                        <input id="gasUrlInput" type="url" class="w-full rounded-lg border border-emerald-300 px-2.5 py-1.5 text-[11px] bg-white font-mono text-slate-700" placeholder="https://script.google.com/macros/s/.../exec">
+                        <div class="flex gap-1.5">
+                            <button onclick="saveGasUrl()" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">บันทึกลิงก์ & ทดสอบ</button>
+                            <button onclick="resetDefaultGasUrl()" class="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-[11px] font-medium">ค่าเริ่มต้น</button>
+                        </div>
+                    </div>
+
+                    <!-- บันทึกคลังรายเทอม / รายปี -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                        <div class="text-xs font-bold text-slate-700">บันทึกคลังข้อมูลทุก ม. รายเทอม / รายปี</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="arcYearInput" type="text" placeholder="ปีการศึกษา เช่น 2568" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                            <input id="arcTermInput" type="text" placeholder="ภาคเรียน เช่น 1" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                        </div>
+                        <input id="arcPeriodInput" type="text" placeholder="ประเภท เช่น สอบปลายภาค" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                        <input id="arcNoteInput" type="text" placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                        <button onclick="saveCurrentToArchive()" class="w-full btn-brand py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5">
+                            <i data-lucide="save" class="w-3.5 h-3.5"></i> บันทึกข้อมูลทุก ม. ลงคลังเทอม/ปี
+                        </button>
+                    </div>
+
+                    <!-- รายการคลังข้อมูล -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700">คลังข้อมูลที่จัดเก็บไว้</span>
+                            <select id="arcFilterYear" onchange="renderArchiveList()" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] bg-white">
+                                <option value="all">ทุกปีการศึกษา</option>
+                            </select>
+                        </div>
+                        <div id="archiveListContainer" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ==================== พื้นที่พรีวิวเอกสาร (สำหรับทั้งผู้ชมและแอดมิน) ==================== -->
+        <main class="flex-1 flex flex-col overflow-hidden bg-slate-200/80">
+            <!-- แถบตัวกรองสำหรับผู้เข้าชมและแอดมิน -->
+            <div id="viewerFilterBar" class="no-print bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="font-semibold text-slate-600 flex items-center gap-1">
+                        <i data-lucide="filter" class="w-3.5 h-3.5"></i> กรองเอกสาร:
+                    </span>
+                    <select id="filterGrade" onchange="onFilterChange()" class="rounded-lg border border-slate-300 px-2.5 py-1 bg-white font-medium text-slate-700"></select>
+                    <select id="filterDay" onchange="onFilterChange()" class="rounded-lg border border-slate-300 px-2.5 py-1 bg-white font-medium text-slate-700"></select>
+                    <select id="filterRoom" onchange="onFilterChange()" class="rounded-lg border border-slate-300 px-2.5 py-1 bg-white font-medium text-slate-700"></select>
+                </div>
+                <div class="text-xs text-slate-500 font-medium" id="pageCountSummary">ทั้งหมด 0 หน้า</div>
+            </div>
+
+            <!-- พื้นที่แสดงหน้า A4 -->
+            <div id="previewScrollArea" class="flex-1 overflow-y-auto p-4 sm:p-6">
+                <div id="pagesContainer" class="mx-auto"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== โมดอลเข้าสู่ระบบแอดมิน & ยืนยัน ==================== -->
+    <div id="modalBackdrop" class="no-print fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+        <!-- กล่องเข้าสู่ระบบ -->
+        <div id="loginModalBox" class="hidden bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-indigo-600"></i> เข้าสู่ระบบแอดมิน
+                </h2>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs font-medium text-slate-600">ชื่อผู้ใช้ (Username)</label>
+                    <input id="loginUser" type="text" placeholder="krunoon" class="w-full mt-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="text-xs font-medium text-slate-600">รหัสผ่าน (Password)</label>
+                    <input id="loginPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter') submitAdminLogin()" class="w-full mt-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <p id="loginErrorMsg" class="text-xs text-rose-600 hidden"></p>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="closeModals()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50">ยกเลิก</button>
+                <button onclick="submitAdminLogin()" class="btn-brand px-5 py-2 rounded-xl text-xs font-semibold">เข้าสู่ระบบ</button>
+            </div>
+        </div>
+
+        <!-- กล่องยืนยันแทน confirm() -->
+        <div id="confirmModalBox" class="hidden bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+            <h3 id="confirmTitle" class="text-base font-bold text-slate-800">ยืนยันการดำเนินการ</h3>
+            <p id="confirmMessage" class="text-sm text-slate-600"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeModals()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50">ยกเลิก</button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- แจ้งเตือน Toast -->
+    <div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs"></div>
+
+    <!-- ==================== JavaScript หลักของระบบ ==================== -->
+    <script>
+        // ==================== ค่าคงที่และการเชื่อมต่อ Google Sheets ====================
+        const ADMIN_USER = 'krunoon';
+        const ADMIN_PASS = 'krunoonadmin';
+
+        const STORAGE_LATEST_KEY   = 'exam_handover_latest_v5';
+        const STORAGE_ARCHIVES_KEY = 'exam_handover_archives_v5';
+        const STORAGE_GAS_URL_KEY  = 'exam_handover_gas_url_v5';
+
+        // ลิงก์ Web App URL ของ Google Apps Script ที่เชื่อมต่อกับ Google Sheets โดยตรง
+        const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbz63qzlvCzcjU7NfbfQkM217Nt5X6Iaz0gsXLfQHPIrEs3DrMVO_YDnebXQB2YmEhmCZg/exec';
+
+        // ฐานสี 24 เฉดสีสำหรับหน้าปกและธีมเว็บ
+        const COLOR_PALETTE_24 = [
+            '#f43f5e', '#ec4899', '#d946ef', '#a855f7', '#8b5cf6', '#6366f1', '#4f46e5', '#3b82f6',
+            '#0ea5e9', '#06b6d4', '#14b8a6', '#10b981', '#22c55e', '#84cc16', '#eab308', '#f59e0b',
+            '#f97316', '#ef4444', '#fb7185', '#c084fc', '#38bdf8', '#34d399', '#64748b', '#334155'
+        ];
+
+        const DEFAULT_GRADE_COLORS = {
+            'ม.1': '#ec4899',
+            'ม.2': '#f59e0b',
+            'ม.3': '#10b981',
+            'ม.4': '#3b82f6',
+            'ม.5': '#8b5cf6',
+            'ม.6': '#f43f5e'
+        };
+
+        // สัดส่วนคอลัมน์เริ่มต้น (เวลาสอบและชื่อครูพอดีช่อง + 3 ช่องเซ็นกว้างเท่ากันทุกช่อง)
+        const DEFAULT_LAYOUT = {
+            marginTop: 12,
+            marginBottom: 12,
+            marginLeft: 10,
+            marginRight: 10,
+            rowHeight: 44,
+            cellPadX: 5,
+            colWidths: {
+                no: 4.5,
+                time: 12.5,
+                code: 8.5,
+                subject: 17,
+                room: 7,
+                teacher: 15.5,
+                sigSender: 14,
+                sigReceiver: 14,
+                sigReturn: 14
+            }
+        };
+
+        // ข้อมูลตัวอย่างเริ่มต้น
+        function createDefaultData() {
+            return [
+                {
+                    grade: 'ม.1',
+                    rooms: ['ม.1/1', 'ม.1/2', 'ม.1/3'],
+                    days: [
+                        {
+                            dateTitle: 'วันจันทร์ที่ 24 กุมภาพันธ์ 2568',
+                            items: [
+                                { time: '08.30 - 09.30', code: 'ท21102', subject: 'ภาษาไทยพื้นฐาน 2', teacher: 'ครูสมศรี ใจดี', isBreak: false },
+                                { time: '09.40 - 10.40', code: 'ค21102', subject: 'คณิตศาสตร์พื้นฐาน 2', teacher: 'ครูวิชัย เก่งเลข', isBreak: false },
+                                { time: '10.50 - 11.50', code: 'ว21102', subject: 'วิทยาศาสตร์พื้นฐาน 2', teacher: 'ครูนฤมล วิทยา', isBreak: false },
+                                { time: '11.50 - 12.50', code: '', subject: 'พักรับประทานอาหารกลางวัน', teacher: '', isBreak: true },
+                                { time: '12.50 - 13.50', code: 'อ21102', subject: 'ภาษาอังกฤษพื้นฐาน 2', teacher: 'ครูสุภาพร อิงลิช', isBreak: false }
+                            ]
+                        },
+                        {
+                            dateTitle: 'วันพุธที่ 26 กุมภาพันธ์ 2568',
+                            items: [
+                                { time: '08.30 - 09.30', code: 'ส21102', subject: 'สังคมศึกษา ศาสนา และวัฒนธรรม', teacher: 'ครูประเสริฐ สังคม', isBreak: false },
+                                { time: '09.40 - 10.40', code: 'ส21104', subject: 'ประวัติศาสตร์ 2', teacher: 'ครูกัลยา ประวัติ', isBreak: false },
+                                { time: '10.50 - 11.50', code: 'พ21102', subject: 'สุขศึกษาและพลศึกษา', teacher: 'ครูธนพล กีฬา', isBreak: false }
+                            ]
+                        }
+                    ]
+                }
+            ];
+        }
+
+        // สถานะหลักของแอปพลิเคชัน
+        const state = {
+            isAdmin: false,
+            adminAuth: null,
+            gasWebAppUrl: localStorage.getItem(STORAGE_GAS_URL_KEY) || DEFAULT_GAS_WEBAPP_URL,
+            activeTab: 'data',
+            layoutScope: 'all', // 'all' หรือ 'page'
+            layoutTargetPageKey: '',
+            filters: { grade: 'all', day: 'all', room: 'all' },
+            config: {
+                appName: 'ระบบใบเซ็นรับ-ส่งข้อสอบ',
+                appIcon: '',
+                webThemeColor: '#4f46e5',
+                schoolName: 'โรงเรียนตัวอย่างวิทยาคม',
+                examPeriod: 'สอบปลายภาค',
+                academicTerm: '2',
+                academicYear: '2568',
+                splitMode: 'room_day',
+                sortOrder: 'by_room',
+                showCovers: true,
+                coverStyle: 'pastel',
+                coverColorMode: 'per_grade', // 'uniform' | 'per_grade'
+                uniformCoverColor: '#4f46e5',
+                gradeColors: { ...DEFAULT_GRADE_COLORS },
+                schoolLogo: '',
+                fontFamily: "'Sarabun', sans-serif",
+                fontSize: 13,
+                orientation: 'portrait',
+                showTimeCol: true,
+                showTeacherCol: true,
+                showRoomCol: false,
+                showSigDots: true
+            },
+            globalLayout: JSON.parse(JSON.stringify(DEFAULT_LAYOUT)),
+            pageLayouts: {}, // key: pageKey -> layout object
+            customCols: [],  // [{ id, label, type: 'dots'|'blank'|'text', defaultText, width }]
+            data: createDefaultData(),
+            archives: [],
+            renderedPageKeys: []
+        };
+
+        let pendingConfirmAction = null;
+
+        // ==================== เริ่มต้นระบบ ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadLocalCache();
+            applyThemeAndBranding();
+            syncAllAdminInputs();
+            renderAll();
+            lucide.createIcons();
+            // ดึงข้อมูลล่าสุดจาก Google Sheets อัตโนมัติ
+            syncFromCloud(false);
+        });
+
+        function isInsideAppsScript() {
+            return typeof google !== 'undefined' && google.script && google.script.run;
+        }
+
+        function setSyncStatus(text, type = 'loading') {
+            const dot = document.getElementById('syncStatusDot');
+            const lbl = document.getElementById('syncStatusText');
+            if (!dot || !lbl) return;
+            lbl.textContent = text;
+            dot.className = 'inline-block w-2 h-2 rounded-full ' + (
+                type === 'ok' ? 'bg-emerald-500' :
+                type === 'error' ? 'bg-rose-500' : 'bg-amber-400 animate-pulse'
+            );
+        }
+
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        // ==================== จัดเก็บ LocalStorage & เชื่อมต่อ Google Sheets ====================
+        function buildPayload() {
+            return {
+                config: state.config,
+                globalLayout: state.globalLayout,
+                pageLayouts: state.pageLayouts,
+                customCols: state.customCols,
+                data: state.data
+            };
+        }
+
+        function applyPayload(payload) {
+            if (!payload) return;
+            if (payload.config) {
+                state.config = {
+                    ...state.config,
+                    ...payload.config,
+                    gradeColors: { ...DEFAULT_GRADE_COLORS, ...(payload.config.gradeColors || {}) }
+                };
+            }
+            if (payload.globalLayout) {
+                state.globalLayout = {
+                    ...JSON.parse(JSON.stringify(DEFAULT_LAYOUT)),
+                    ...payload.globalLayout,
+                    colWidths: { ...DEFAULT_LAYOUT.colWidths, ...(payload.globalLayout.colWidths || {}) }
+                };
+            }
+            if (payload.pageLayouts && typeof payload.pageLayouts === 'object') {
+                state.pageLayouts = payload.pageLayouts;
+            }
+            if (Array.isArray(payload.customCols)) {
+                state.customCols = payload.customCols;
+            }
+            if (Array.isArray(payload.data) && payload.data.length > 0) {
+                state.data = payload.data;
+            }
+        }
+
+        function saveLocalCache() {
+            try {
+                localStorage.setItem(STORAGE_LATEST_KEY, JSON.stringify(buildPayload()));
+                localStorage.setItem(STORAGE_ARCHIVES_KEY, JSON.stringify(state.archives));
+            } catch (e) {}
+        }
+
+        function loadLocalCache() {
+            try {
+                const raw = localStorage.getItem(STORAGE_LATEST_KEY);
+                if (raw) applyPayload(JSON.parse(raw));
+                const rawArc = localStorage.getItem(STORAGE_ARCHIVES_KEY);
+                if (rawArc) state.archives = JSON.parse(rawArc) || [];
+            } catch (e) {}
+        }
+
+        /**
+         * ดึงข้อมูลล่าสุดและคลังข้อมูลจาก Google Sheets
+         */
+        async function syncFromCloud(showNotice = false) {
+            setSyncStatus('กำลังซิงค์ข้อมูลจาก Google Sheets...', 'loading');
+            try {
+                let res = null;
+                if (isInsideAppsScript()) {
+                    res = await new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .apiGetInitialData();
+                    });
+                } else if (state.gasWebAppUrl) {
+                    const sep = state.gasWebAppUrl.includes('?') ? '&' : '?';
+                    const resp = await fetch(`${state.gasWebAppUrl}${sep}action=init&t=${Date.now()}`, {
+                        method: 'GET',
+                        redirect: 'follow'
+                    });
+                    res = await resp.json();
+                }
+
+                if (res && res.ok) {
+                    if (res.latest) {
+                        applyPayload(res.latest);
+                    }
+                    if (Array.isArray(res.archives)) {
+                        state.archives = res.archives;
+                    }
+                    saveLocalCache();
+                    applyThemeAndBranding();
+                    syncAllAdminInputs();
+                    renderAll();
+                    setSyncStatus('เชื่อมต่อ Google Sheets แล้ว', 'ok');
+                    if (showNotice) showToast('อัปเดตข้อมูลล่าสุดจาก Google Sheets เรียบร้อย', 'success');
+                } else {
+                    throw new Error((res && res.error) || 'ไม่สามารถอ่านข้อมูลจาก Google Sheets ได้');
+                }
+            } catch (err) {
+                console.warn('Cloud sync warning:', err);
+                setSyncStatus('โหมดออฟไลน์ (ใช้ข้อมูลในเครื่อง)', 'error');
+                if (showNotice) showToast('ไม่สามารถเชื่อมต่อ Google Sheets ได้ในขณะนี้', 'error');
+            }
+        }
+
+        /**
+         * เผยแพร่ข้อมูลล่าสุดขึ้น Google Sheets (เฉพาะแอดมิน)
+         */
+        async function publishToCloud() {
+            if (!state.isAdmin || !state.adminAuth) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนเผยแพร่ข้อมูล', 'error');
+                return;
+            }
+            saveLocalCache();
+            setSyncStatus('กำลังบันทึกขึ้น Google Sheets...', 'loading');
+            const payload = buildPayload();
+            try {
+                let res = null;
+                if (isInsideAppsScript()) {
+                    res = await new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .apiPublishLatest(state.adminAuth, payload);
+                    });
+                } else if (state.gasWebAppUrl) {
+                    const resp = await fetch(state.gasWebAppUrl, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'publishLatest',
+                            auth: state.adminAuth,
+                            payload
+                        })
+                    });
+                    res = await resp.json();
+                }
+
+                if (res && res.ok) {
+                    setSyncStatus('เผยแพร่ขึ้น Google Sheets แล้ว', 'ok');
+                    showToast('เผยแพร่ข้อมูลขึ้น Google Sheets สำเร็จ!', 'success');
+                } else {
+                    throw new Error((res && res.error) || 'บันทึกไม่สำเร็จ');
+                }
+            } catch (err) {
+                setSyncStatus('บันทึกขึ้น Sheets ไม่สำเร็จ', 'error');
+                showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
+            }
+        }
+
+        function saveGasUrl() {
+            const val = document.getElementById('gasUrlInput').value.trim();
+            if (!val) {
+                showToast('กรุณากรอกลิงก์ Web App URL', 'error');
+                return;
+            }
+            state.gasWebAppUrl = val;
+            localStorage.setItem(STORAGE_GAS_URL_KEY, val);
+            syncFromCloud(true);
+        }
+
+        function resetDefaultGasUrl() {
+            state.gasWebAppUrl = DEFAULT_GAS_WEBAPP_URL;
+            localStorage.setItem(STORAGE_GAS_URL_KEY, DEFAULT_GAS_WEBAPP_URL);
+            document.getElementById('gasUrlInput').value = DEFAULT_GAS_WEBAPP_URL;
+            syncFromCloud(true);
+        }
+
+        // ==================== ระบบเข้าสู่ระบบแอดมิน & โมดอล ====================
+        function openLoginModal() {
+            document.getElementById('loginErrorMsg').classList.add('hidden');
+            document.getElementById('loginUser').value = '';
+            document.getElementById('loginPass').value = '';
+            document.getElementById('confirmModalBox').classList.add('hidden');
+            document.getElementById('loginModalBox').classList.remove('hidden');
+            document.getElementById('modalBackdrop').classList.remove('hidden');
+            document.getElementById('modalBackdrop').classList.add('flex');
+            setTimeout(() => document.getElementById('loginUser').focus(), 50);
+        }
+
+        function submitAdminLogin() {
+            const u = document.getElementById('loginUser').value.trim();
+            const p = document.getElementById('loginPass').value.trim();
+            if (u === ADMIN_USER && p === ADMIN_PASS) {
+                state.isAdmin = true;
+                state.adminAuth = { user: u, pass: p };
+                closeModals();
+                updateAdminUI();
+                syncAllAdminInputs();
+                renderAll();
+                showToast('เข้าสู่ระบบแอดมินสำเร็จ', 'success');
+            } else {
+                const err = document.getElementById('loginErrorMsg');
+                err.textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+                err.classList.remove('hidden');
+            }
+        }
+
+        function logoutAdmin() {
+            state.isAdmin = false;
+            state.adminAuth = null;
+            updateAdminUI();
+            renderAll();
+            showToast('ออกจากโหมดแอดมินแล้ว (กลับสู่โหมดผู้เข้าชม)', 'info');
+        }
+
+        function updateAdminUI() {
+            const sidebar = document.getElementById('adminSidebar');
+            const btnLogin = document.getElementById('btnAdminLogin');
+            const btnLogout = document.getElementById('btnAdminLogout');
+            const btnPub = document.getElementById('btnPublishCloud');
+            if (state.isAdmin) {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('flex');
+                btnLogin.classList.add('hidden');
+                btnLogout.classList.remove('hidden');
+                btnPub.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('hidden');
+                sidebar.classList.remove('flex');
+                btnLogin.classList.remove('hidden');
+                btnLogout.classList.add('hidden');
+                btnPub.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            pendingConfirmAction = onConfirm;
+            document.getElementById('loginModalBox').classList.add('hidden');
+            document.getElementById('confirmModalBox').classList.remove('hidden');
+            document.getElementById('modalBackdrop').classList.remove('hidden');
+            document.getElementById('modalBackdrop').classList.add('flex');
+            document.getElementById('confirmOkBtn').onclick = () => {
+                const fn = pendingConfirmAction;
+                closeModals();
+                if (fn) fn();
+            };
+        }
+
+        function closeModals() {
+            document.getElementById('modalBackdrop').classList.add('hidden');
+            document.getElementById('modalBackdrop').classList.remove('flex');
+            document.getElementById('loginModalBox').classList.add('hidden');
+            document.getElementById('confirmModalBox').classList.add('hidden');
+        }
+
+        function switchAdminTab(tab) {
+            state.activeTab = tab;
+            ['data', 'layout', 'cover', 'archive'].forEach(t => {
+                document.getElementById(`tabPanel-${t}`).classList.toggle('hidden', t !== tab);
+                document.getElementById(`tabBtn-${t}`).classList.toggle('active', t === tab);
+            });
+            if (tab === 'layout') syncLayoutInputsFromTarget();
+            if (tab === 'cover') renderColorPalettes();
+            if (tab === 'archive') renderArchiveList();
+        }
+
+        // ==================== ธีมสีเว็บ & ไอคอนแอพ (PWA / Favicon) ====================
+        function applyThemeAndBranding() {
+            const c = state.config;
+            document.documentElement.style.setProperty('--brand', c.webThemeColor || '#4f46e5');
+            document.documentElement.style.setProperty('--doc-font', c.fontFamily || "'Sarabun', sans-serif");
+            document.documentElement.style.setProperty('--doc-size', (c.fontSize || 13) + 'px');
+
+            const appName = c.appName || 'ระบบใบเซ็นรับ-ส่งข้อสอบ';
+            document.getElementById('appPageTitle').textContent = appName;
+            document.getElementById('headerAppName').textContent = appName;
+            document.getElementById('appThemeColor').setAttribute('content', c.webThemeColor || '#4f46e5');
+
+            const imgEl = document.getElementById('headerAppIcon');
+            const emojiEl = document.getElementById('headerAppEmoji');
+            const previewBox = document.getElementById('appIconPreviewBox');
+
+            if (c.appIcon) {
+                imgEl.src = c.appIcon;
+                imgEl.classList.remove('hidden');
+                emojiEl.classList.add('hidden');
+                if (previewBox) previewBox.innerHTML = `<img src="${c.appIcon}" class="w-full h-full object-cover">`;
+                document.getElementById('appFavicon').href = c.appIcon;
+                document.getElementById('appAppleIcon').href = c.appIcon;
+            } else {
+                imgEl.classList.add('hidden');
+                emojiEl.classList.remove('hidden');
+                emojiEl.style.background = c.webThemeColor || '#4f46e5';
+                if (previewBox) previewBox.textContent = '📋';
+            }
+
+            // สร้าง Dynamic PWA Manifest สำหรับบันทึกเป็นแอพบนคอมและมือถือ
+            try {
+                const manifest = {
+                    name: appName,
+                    short_name: appName.slice(0, 18),
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#ffffff',
+                    theme_color: c.webThemeColor || '#4f46e5',
+                    icons: c.appIcon ? [{ src: c.appIcon, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] : []
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                document.getElementById('appManifest').href = URL.createObjectURL(blob);
+            } catch (e) {}
+        }
+
+        function handleAppIconUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            resizeImageToDataUrl(file, 512, 512, (dataUrl) => {
+                updateConfig('appIcon', dataUrl);
+                showToast('อัปเดตไอคอนแอพ 512×512 เรียบร้อย', 'success');
+            });
+            event.target.value = '';
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            resizeImageToDataUrl(file, 260, 260, (dataUrl) => {
+                updateConfig('schoolLogo', dataUrl);
+                showToast('อัปโหลดตราสัญลักษณ์โรงเรียนเรียบร้อย', 'success');
+            });
+            event.target.value = '';
+        }
+
+        function resizeImageToDataUrl(file, maxW, maxH, callback) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = maxW;
+                    canvas.height = maxH;
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, maxW, maxH);
+                    const ratio = Math.min(maxW / img.width, maxH / img.height);
+                    const w = img.width * ratio;
+                    const h = img.height * ratio;
+                    ctx.drawImage(img, (maxW - w) / 2, (maxH - h) / 2, w, h);
+                    callback(canvas.toDataURL('image/png'));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ==================== อัปเดตการตั้งค่าทั่วไป ====================
+        function updateConfig(key, value) {
+            state.config[key] = value;
+            saveLocalCache();
+            applyThemeAndBranding();
+            if (key === 'coverStyle' || key === 'coverColorMode' || key === 'webThemeColor') {
+                renderColorPalettes();
+            }
+            if (key === 'fontSize') {
+                document.getElementById('lblFontSize').textContent = value + 'px';
+            }
+            renderAll();
+        }
+
+        function syncAllAdminInputs() {
+            const c = state.config;
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+            const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+
+            setVal('cfgFontFamily', c.fontFamily);
+            setVal('cfgOrientation', c.orientation);
+            setVal('cfgFontSize', c.fontSize);
+            document.getElementById('lblFontSize').textContent = c.fontSize + 'px';
+            setChk('chkShowTime', c.showTimeCol);
+            setChk('chkShowTeacher', c.showTeacherCol);
+            setChk('chkShowRoom', c.showRoomCol);
+            setChk('chkShowDots', c.showSigDots);
+
+            setVal('cfgSchoolName', c.schoolName);
+            setVal('cfgExamPeriod', c.examPeriod);
+            setVal('cfgTerm', c.academicTerm);
+            setVal('cfgYear', c.academicYear);
+            setVal('cfgSplitMode', c.splitMode);
+            setVal('cfgSortOrder', c.sortOrder);
+            setChk('chkShowCovers', c.showCovers);
+            setVal('cfgAppName', c.appName);
+            setVal('webThemeCustomPicker', c.webThemeColor);
+
+            setVal('gasUrlInput', state.gasWebAppUrl);
+            setVal('arcYearInput', c.academicYear);
+            setVal('arcTermInput', c.academicTerm);
+            setVal('arcPeriodInput', c.examPeriod);
+
+            populateGradeSelects();
+            renderGradeEditor();
+            renderCustomColsList();
+            renderColorPalettes();
+            renderArchiveList();
+            setLayoutScope(state.layoutScope);
+        }
+
+        // ==================== ฐานสีหน้าปก & ธีมสีเว็บ ====================
+        function renderColorPalettes() {
+            const c = state.config;
+            // ปุ่มสไตล์หน้าปก
+            ['pastel', 'stationery', 'cloud'].forEach(st => {
+                const btn = document.getElementById(`covStyle-${st}`);
+                if (!btn) return;
+                const active = c.coverStyle === st;
+                btn.className = `cov-style-btn py-1.5 px-1 rounded-lg border text-[11px] font-semibold transition ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}`;
+            });
+            // โหมดสีปก
+            ['uniform', 'per_grade'].forEach(m => {
+                const btn = document.getElementById(`covMode-${m}`);
+                if (!btn) return;
+                const active = c.coverColorMode === m;
+                btn.className = `py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}`;
+            });
+            document.getElementById('coverGradeTargetWrap').classList.toggle('hidden', c.coverColorMode !== 'per_grade');
+
+            const selGrade = document.getElementById('coverGradeColorSelect').value || (state.data[0] ? state.data[0].grade : 'ม.1');
+            const activeCoverHex = c.coverColorMode === 'uniform'
+                ? c.uniformCoverColor
+                : (c.gradeColors[selGrade] || DEFAULT_GRADE_COLORS[selGrade] || '#4f46e5');
+            document.getElementById('coverCustomColorPicker').value = activeCoverHex;
+
+            // วาด 24 สีหน้าปก
+            const covGrid = document.getElementById('coverPaletteGrid');
+            covGrid.innerHTML = COLOR_PALETTE_24.map(hex => `
+                <button onclick="applyCoverColor('${hex}')" title="${hex}"
+                    class="w-7 h-7 rounded-full border-2 transition transform hover:scale-110 ${activeCoverHex.toLowerCase() === hex ? 'border-slate-900 scale-110 ring-2 ring-offset-1 ring-slate-400' : 'border-white shadow-xs'}"
+                    style="background:${hex}"></button>
+            `).join('');
+
+            // วาด 24 สีธีมเว็บ
+            const webGrid = document.getElementById('webThemeGrid');
+            webGrid.innerHTML = COLOR_PALETTE_24.map(hex => `
+                <button onclick="updateConfig('webThemeColor', '${hex}')" title="${hex}"
+                    class="w-7 h-7 rounded-full border-2 transition transform hover:scale-110 ${(c.webThemeColor || '').toLowerCase() === hex ? 'border-slate-900 scale-110 ring-2 ring-offset-1 ring-slate-400' : 'border-white shadow-xs'}"
+                    style="background:${hex}"></button>
+            `).join('');
+        }
+
+        function applyCoverColor(hex) {
+            if (state.config.coverColorMode === 'uniform') {
+                state.config.uniformCoverColor = hex;
+            } else {
+                const g = document.getElementById('coverGradeColorSelect').value || 'ม.1';
+                state.config.gradeColors[g] = hex;
+            }
+            saveLocalCache();
+            renderColorPalettes();
+            renderAll();
+        }
+
+        function getCoverColorForGrade(grade) {
+            if (state.config.coverColorMode === 'uniform') {
+                return state.config.uniformCoverColor || '#4f46e5';
+            }
+            return state.config.gradeColors[grade] || DEFAULT_GRADE_COLORS[grade] || '#4f46e5';
+        }
+
+        // ==================== นำเข้า / ส่งออก Excel ====================
+        function handleExcelImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                    if (!rows.length) {
+                        showToast('ไม่พบข้อมูลในไฟล์ Excel', 'error');
+                        return;
+                    }
+                    parseExcelRowsToState(rows);
+                    saveLocalCache();
+                    syncAllAdminInputs();
+                    renderAll();
+                    showToast(`นำเข้าข้อมูลสำเร็จ (${rows.length} แถว)`, 'success');
+                } catch (err) {
+                    showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + err.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function findColValue(row, keywords) {
+            const keys = Object.keys(row);
+            for (const kw of keywords) {
+                const match = keys.find(k => k.toLowerCase().includes(kw.toLowerCase()));
+                if (match !== undefined && String(row[match]).trim() !== '') {
+                    return String(row[match]).trim();
+                }
+            }
+            return '';
+        }
+
+        function parseExcelRowsToState(rows) {
+            const gradeMap = new Map();
+            let lastGrade = 'ม.1';
+            let lastDate = 'วันสอบที่ 1';
+
+            rows.forEach(row => {
+                const grade = findColValue(row, ['ระดับชั้น', 'ชั้น', 'grade', 'level']) || lastGrade;
+                lastGrade = grade;
+                const roomRaw = findColValue(row, ['ห้องเรียน', 'ห้องสอบ', 'ห้อง', 'room']);
+                const dateTitle = findColValue(row, ['วันที่สอบ', 'วันสอบ', 'วันที่', 'date']) || lastDate;
+                lastDate = dateTitle;
+                const time = findColValue(row, ['เวลาสอบ', 'เวลา', 'time']);
+                const code = findColValue(row, ['รหัสวิชา', 'รหัส', 'code']);
+                const subject = findColValue(row, ['รายวิชา', 'ชื่อวิชา', 'วิชา', 'subject']);
+                const teacher = findColValue(row, ['ครูผู้สอน', 'ผู้สอน', 'ครู', 'อาจารย์', 'teacher']);
+
+                if (!subject && !code && !time) return;
+
+                if (!gradeMap.has(grade)) {
+                    gradeMap.set(grade, { grade, roomsSet: new Set(), daysMap: new Map() });
+                }
+                const gObj = gradeMap.get(grade);
+                if (roomRaw) {
+                    roomRaw.split(/[,،;]/).map(s => s.trim()).filter(Boolean).forEach(r => gObj.roomsSet.add(r));
+                }
+                if (!gObj.daysMap.has(dateTitle)) {
+                    gObj.daysMap.set(dateTitle, []);
+                }
+                const isBreak = subject.includes('พัก') || (code === '' && teacher === '' && subject.includes('อาหาร'));
+                gObj.daysMap.get(dateTitle).push({ time, code, subject, teacher, isBreak });
+            });
+
+            const parsed = [];
+            gradeMap.forEach(gObj => {
+                const rooms = gObj.roomsSet.size > 0 ? Array.from(gObj.roomsSet) : [`${gObj.grade}/1`];
+                const days = [];
+                gObj.daysMap.forEach((items, dateTitle) => days.push({ dateTitle, items }));
+                parsed.push({ grade: gObj.grade, rooms, days });
+            });
+
+            if (parsed.length > 0) {
+                state.data = parsed;
+                state.filters = { grade: 'all', day: 'all', room: 'all' };
+            }
+        }
+
+        function downloadSampleExcel() {
+            const sampleRows = [
+                { 'ระดับชั้น': 'ม.1', 'ห้องเรียน': 'ม.1/1, ม.1/2, ม.1/3', 'วันที่สอบ': 'วันจันทร์ที่ 24 กุมภาพันธ์ 2568', 'เวลาสอบ': '08.30 - 09.30', 'รหัสวิชา': 'ท21102', 'รายวิชา': 'ภาษาไทยพื้นฐาน 2', 'ครูผู้สอน': 'ครูสมศรี ใจดี' },
+                { 'ระดับชั้น': 'ม.1', 'ห้องเรียน': 'ม.1/1, ม.1/2, ม.1/3', 'วันที่สอบ': 'วันจันทร์ที่ 24 กุมภาพันธ์ 2568', 'เวลาสอบ': '09.40 - 10.40', 'รหัสวิชา': 'ค21102', 'รายวิชา': 'คณิตศาสตร์พื้นฐาน 2', 'ครูผู้สอน': 'ครูวิชัย เก่งเลข' },
+                { 'ระดับชั้น': 'ม.1', 'ห้องเรียน': 'ม.1/1, ม.1/2, ม.1/3', 'วันที่สอบ': 'วันจันทร์ที่ 24 กุมภาพันธ์ 2568', 'เวลาสอบ': '11.50 - 12.50', 'รหัสวิชา': '', 'รายวิชา': 'พักรับประทานอาหารกลางวัน', 'ครูผู้สอน': '' },
+                { 'ระดับชั้น': 'ม.2', 'ห้องเรียน': 'ม.2/1, ม.2/2', 'วันที่สอบ': 'วันจันทร์ที่ 24 กุมภาพันธ์ 2568', 'เวลาสอบ': '08.30 - 09.30', 'รหัสวิชา': 'อ22102', 'รายวิชา': 'ภาษาอังกฤษพื้นฐาน 4', 'ครูผู้สอน': 'ครูสุภาพร อิงลิช' }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sampleRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'ตารางสอบ');
+            XLSX.writeFile(wb, 'ตัวอย่างตารางสอบ_ใบเซ็นรับส่งข้อสอบ.xlsx');
+        }
+
+        function loadDemoAllGrades() {
+            const grades = ['ม.1', 'ม.2', 'ม.3', 'ม.4', 'ม.5', 'ม.6'];
+            state.data = grades.map((g, idx) => ({
+                grade: g,
+                rooms: [`${g}/1`, `${g}/2`],
+                days: [
+                    {
+                        dateTitle: 'วันจันทร์ที่ 24 กุมภาพันธ์ 2568',
+                        items: [
+                            { time: '08.30 - 09.30', code: `ท${20 + idx}102`, subject: `ภาษาไทย ${g}`, teacher: 'ครูสมศรี ใจดี', isBreak: false },
+                            { time: '09.40 - 10.40', code: `ค${20 + idx}102`, subject: `คณิตศาสตร์ ${g}`, teacher: 'ครูวิชัย เก่งเลข', isBreak: false },
+                            { time: '11.50 - 12.50', code: '', subject: 'พักรับประทานอาหารกลางวัน', teacher: '', isBreak: true },
+                            { time: '12.50 - 13.50', code: `อ${20 + idx}102`, subject: `ภาษาอังกฤษ ${g}`, teacher: 'ครูสุภาพร อิงลิช', isBreak: false }
+                        ]
+                    }
+                ]
+            }));
+            state.filters = { grade: 'all', day: 'all', room: 'all' };
+            saveLocalCache();
+            syncAllAdminInputs();
+            renderAll();
+            showToast('โหลดข้อมูลตัวอย่าง ม.1–ม.6 เรียบร้อย', 'success');
+        }
+
+        // ==================== แก้ไขระดับชั้น ห้องเรียน วันสอบ และรายวิชา ====================
+        function populateGradeSelects() {
+            const opts = state.data.map((g, idx) => `<option value="${idx}">${escapeHtml(g.grade)}</option>`).join('');
+            const editSel = document.getElementById('editGradeSelect');
+            if (editSel) {
+                const prev = editSel.value;
+                editSel.innerHTML = opts;
+                if (prev && state.data[prev]) editSel.value = prev;
+            }
+            const covSel = document.getElementById('coverGradeColorSelect');
+            if (covSel) {
+                const prev = covSel.value;
+                covSel.innerHTML = state.data.map(g => `<option value="${escapeHtml(g.grade)}">${escapeHtml(g.grade)}</option>`).join('');
+                if (prev) covSel.value = prev;
+            }
+        }
+
+        function getEditGradeIndex() {
+            const idx = Number(document.getElementById('editGradeSelect').value || 0);
+            return state.data[idx] ? idx : 0;
+        }
+
+        function renderGradeEditor() {
+            if (!state.data.length) return;
+            const gIdx = getEditGradeIndex();
+            const gObj = state.data[gIdx];
+            document.getElementById('editRoomsInput').value = (gObj.rooms || []).join(', ');
+
+            const container = document.getElementById('daysEditorContainer');
+            container.innerHTML = gObj.days.map((d, dIdx) => `
+                <div class="p-2.5 rounded-xl border border-slate-200 bg-white space-y-2">
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" value="${escapeHtml(d.dateTitle)}" oninput="updateDayTitle(${gIdx}, ${dIdx}, this.value)"
+                            class="flex-1 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-indigo-900">
+                        <button onclick="deleteDay(${gIdx}, ${dIdx})" class="text-rose-500 hover:text-rose-700 text-xs px-1.5" title="ลบวันสอบ">✕</button>
+                    </div>
+                    <div class="space-y-1.5">
+                        ${d.items.map((it, iIdx) => `
+                            <div class="p-2 rounded-lg ${it.isBreak ? 'bg-amber-50 border border-amber-200' : 'bg-slate-50 border border-slate-200'} space-y-1">
+                                <div class="flex gap-1">
+                                    <input type="text" value="${escapeHtml(it.time || '')}" oninput="updateItem(${gIdx},${dIdx},${iIdx},'time',this.value)" placeholder="เวลาสอบ" class="w-24 rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
+                                    <input type="text" value="${escapeHtml(it.code || '')}" oninput="updateItem(${gIdx},${dIdx},${iIdx},'code',this.value)" placeholder="รหัสวิชา" class="w-20 rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
+                                    <button onclick="deleteItem(${gIdx},${dIdx},${iIdx})" class="ml-auto text-rose-500 text-xs px-1">✕</button>
+                                </div>
+                                <input type="text" value="${escapeHtml(it.subject || '')}" oninput="updateItem(${gIdx},${dIdx},${iIdx},'subject',this.value)" placeholder="ชื่อรายวิชา" class="w-full rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
+                                <div class="flex items-center gap-1.5">
+                                    <input type="text" value="${escapeHtml(it.teacher || '')}" oninput="updateItem(${gIdx},${dIdx},${iIdx},'teacher',this.value)" placeholder="ครูผู้สอน" class="flex-1 rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
+                                    <label class="text-[10px] text-slate-600 flex items-center gap-1 shrink-0">
+                                        <input type="checkbox" ${it.isBreak ? 'checked' : ''} onchange="updateItem(${gIdx},${dIdx},${iIdx},'isBreak',this.checked)"> พัก
+                                    </label>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button onclick="addItem(${gIdx}, ${dIdx})" class="w-full py-1 rounded-lg border border-dashed border-slate-300 hover:bg-slate-50 text-[11px] font-medium text-slate-600">+ เพิ่มรายวิชา</button>
+                </div>
+            `).join('');
+        }
+
+        function updateCurrentGradeRooms() {
+            const gIdx = getEditGradeIndex();
+            const raw = document.getElementById('editRoomsInput').value;
+            const rooms = raw.split(/[,،;]/).map(s => s.trim()).filter(Boolean);
+            state.data[gIdx].rooms = rooms.length ? rooms : [`${state.data[gIdx].grade}/1`];
+            saveLocalCache();
+            renderAll();
+        }
+
+        function autoGenerateRooms() {
+            const gIdx = getEditGradeIndex();
+            const count = Math.max(1, Math.min(20, Number(document.getElementById('autoRoomCount').value || 3)));
+            const g = state.data[gIdx].grade;
+            state.data[gIdx].rooms = Array.from({ length: count }, (_, i) => `${g}/${i + 1}`);
+            document.getElementById('editRoomsInput').value = state.data[gIdx].rooms.join(', ');
+            saveLocalCache();
+            renderAll();
+        }
+
+        function addNewGrade() {
+            const nextNum = state.data.length + 1;
+            const name = `ม.${nextNum}`;
+            state.data.push({
+                grade: name,
+                rooms: [`${name}/1`, `${name}/2`],
+                days: [{ dateTitle: 'วันสอบที่ 1', items: [{ time: '08.30 - 09.30', code: 'ท101', subject: 'ภาษาไทย', teacher: 'ครูผู้สอน', isBreak: false }] }]
+            });
+            saveLocalCache();
+            populateGradeSelects();
+            document.getElementById('editGradeSelect').value = state.data.length - 1;
+            renderGradeEditor();
+            renderAll();
+        }
+
+        function deleteCurrentGrade() {
+            if (state.data.length <= 1) {
+                showToast('ต้องมีอย่างน้อย 1 ระดับชั้น', 'error');
+                return;
+            }
+            const gIdx = getEditGradeIndex();
+            openConfirmModal('ลบระดับชั้น', `ต้องการลบข้อมูลระดับชั้น ${state.data[gIdx].grade} ใช่หรือไม่?`, () => {
+                state.data.splice(gIdx, 1);
+                saveLocalCache();
+                populateGradeSelects();
+                renderGradeEditor();
+                renderAll();
+            });
+        }
+
+        function addDayToCurrentGrade() {
+            const gIdx = getEditGradeIndex();
+            state.data[gIdx].days.push({
+                dateTitle: `วันสอบที่ ${state.data[gIdx].days.length + 1}`,
+                items: [{ time: '08.30 - 09.30', code: '', subject: 'รายวิชาใหม่', teacher: '', isBreak: false }]
+            });
+            saveLocalCache();
+            renderGradeEditor();
+            renderAll();
+        }
+
+        function deleteDay(gIdx, dIdx) {
+            state.data[gIdx].days.splice(dIdx, 1);
+            saveLocalCache();
+            renderGradeEditor();
+            renderAll();
+        }
+
+        function updateDayTitle(gIdx, dIdx, val) {
+            state.data[gIdx].days[dIdx].dateTitle = val;
+            saveLocalCache();
+            renderAll();
+        }
+
+        function addItem(gIdx, dIdx) {
+            state.data[gIdx].days[dIdx].items.push({ time: '09.40 - 10.40', code: '', subject: '', teacher: '', isBreak: false });
+            saveLocalCache();
+            renderGradeEditor();
+            renderAll();
+        }
+
+        function deleteItem(gIdx, dIdx, iIdx) {
+            state.data[gIdx].days[dIdx].items.splice(iIdx, 1);
+            saveLocalCache();
+            renderGradeEditor();
+            renderAll();
+        }
+
+        function updateItem(gIdx, dIdx, iIdx, key, val) {
+            state.data[gIdx].days[dIdx].items[iIdx][key] = val;
+            saveLocalCache();
+            if (key === 'isBreak') renderGradeEditor();
+            renderAll();
+        }
+
+        // ==================== ปรับขนาดตารางทุกด้าน (แยกหน้า & พร้อมกันทุกหน้า) + คอลัมน์กำหนดเอง ====================
+        function getEffectiveLayout(pageKey) {
+            if (pageKey && state.pageLayouts[pageKey]) {
+                return state.pageLayouts[pageKey];
+            }
+            return state.globalLayout;
+        }
+
+        function getActiveLayoutTarget() {
+            if (state.layoutScope === 'page' && state.layoutTargetPageKey) {
+                if (!state.pageLayouts[state.layoutTargetPageKey]) {
+                    state.pageLayouts[state.layoutTargetPageKey] = JSON.parse(JSON.stringify(state.globalLayout));
+                }
+                return state.pageLayouts[state.layoutTargetPageKey];
+            }
+            return state.globalLayout;
+        }
+
+        function setLayoutScope(scope, specificPageKey = null) {
+            state.layoutScope = scope;
+            if (specificPageKey) state.layoutTargetPageKey = specificPageKey;
+            const bAll = document.getElementById('scopeAllBtn');
+            const bPage = document.getElementById('scopePageBtn');
+            const wrap = document.getElementById('pageScopeSelectWrap');
+
+            bAll.className = `py-1.5 px-2 rounded-lg text-xs font-semibold border transition ${scope === 'all' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}`;
+            bPage.className = `py-1.5 px-2 rounded-lg text-xs font-semibold border transition ${scope === 'page' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}`;
+            wrap.classList.toggle('hidden', scope !== 'page');
+
+            refreshLayoutTargetPageSelect();
+            syncLayoutInputsFromTarget();
+        }
+
+        function focusPageLayoutFromPreview(pageKey) {
+            switchAdminTab('layout');
+            setLayoutScope('page', pageKey);
+            showToast('เปิดโหมดปรับขนาดเฉพาะหน้านี้แล้ว', 'info');
+        }
+
+        function refreshLayoutTargetPageSelect() {
+            const sel = document.getElementById('layoutTargetPageSelect');
+            if (!sel) return;
+            sel.innerHTML = state.renderedPageKeys.map(p => `<option value="${escapeHtml(p.key)}">${escapeHtml(p.label)}</option>`).join('');
+            if (state.layoutTargetPageKey && state.renderedPageKeys.some(p => p.key === state.layoutTargetPageKey)) {
+                sel.value = state.layoutTargetPageKey;
+            } else if (state.renderedPageKeys.length > 0) {
+                state.layoutTargetPageKey = state.renderedPageKeys[0].key;
+                sel.value = state.layoutTargetPageKey;
+            }
+        }
+
+        function syncLayoutInputsFromTarget() {
+            const sel = document.getElementById('layoutTargetPageSelect');
+            if (state.layoutScope === 'page' && sel && sel.value) {
+                state.layoutTargetPageKey = sel.value;
+            }
+            const lay = state.layoutScope === 'page'
+                ? getEffectiveLayout(state.layoutTargetPageKey)
+                : state.globalLayout;
+
+            const bind = (rngId, lblId, val, unit) => {
+                document.getElementById(rngId).value = val;
+                document.getElementById(lblId).textContent = val + unit;
+            };
+            bind('rngMarginTop', 'lblMarginTop', lay.marginTop, 'mm');
+            bind('rngMarginBottom', 'lblMarginBottom', lay.marginBottom, 'mm');
+            bind('rngMarginLeft', 'lblMarginLeft', lay.marginLeft, 'mm');
+            bind('rngMarginRight', 'lblMarginRight', lay.marginRight, 'mm');
+            bind('rngRowHeight', 'lblRowHeight', lay.rowHeight, 'px');
+            bind('rngCellPadX', 'lblCellPadX', lay.cellPadX, 'px');
+
+            renderColWidthSliders(lay);
+        }
+
+        function updateLayoutMetric(key, value) {
+            const target = getActiveLayoutTarget();
+            target[key] = value;
+            syncLayoutInputsFromTarget();
+            saveLocalCache();
+            renderAll();
+        }
+
+        function resetLayoutMetrics() {
+            const target = getActiveLayoutTarget();
+            Object.assign(target, JSON.parse(JSON.stringify(DEFAULT_LAYOUT)));
+            syncLayoutInputsFromTarget();
+            saveLocalCache();
+            renderAll();
+        }
+
+        function copyPageLayoutToAll() {
+            const lay = getEffectiveLayout(state.layoutTargetPageKey);
+            state.globalLayout = JSON.parse(JSON.stringify(lay));
+            state.pageLayouts = {};
+            saveLocalCache();
+            renderAll();
+            showToast('คัดลอกขนาดตารางนี้ไปใช้กับทุกหน้าเรียบร้อย', 'success');
+        }
+
+        function resetCurrentPageLayout() {
+            if (state.layoutTargetPageKey) {
+                delete state.pageLayouts[state.layoutTargetPageKey];
+                saveLocalCache();
+                syncLayoutInputsFromTarget();
+                renderAll();
+                showToast('รีเซ็ตขนาดหน้านี้กลับไปใช้ค่าหลักแล้ว', 'info');
+            }
+        }
+
+        function getVisibleColumns() {
+            const c = state.config;
+            const cols = [
+                { key: 'no', label: 'ที่' }
+            ];
+            if (c.showTimeCol) cols.push({ key: 'time', label: 'เวลาสอบ' });
+            cols.push({ key: 'code', label: 'รหัสวิชา' });
+            cols.push({ key: 'subject', label: 'รายวิชา' });
+            if (c.showRoomCol) cols.push({ key: 'room', label: 'ห้องสอบ' });
+            if (c.showTeacherCol) cols.push({ key: 'teacher', label: 'ครูผู้สอน' });
+            cols.push({ key: 'sigSender', label: 'ผู้ส่งข้อสอบ' });
+            cols.push({ key: 'sigReceiver', label: 'รับข้อสอบ' });
+            cols.push({ key: 'sigReturn', label: 'ส่งข้อสอบคืน' });
+
+            state.customCols.forEach(cc => {
+                cols.push({ key: cc.id, label: cc.label, isCustom: true, customDef: cc });
+            });
+            return cols;
+        }
+
+        function renderColWidthSliders(lay) {
+            const cols = getVisibleColumns();
+            const container = document.getElementById('colWidthsContainer');
+            if (!container) return;
+            container.innerHTML = cols.map(col => {
+                const w = Number(lay.colWidths[col.key] ?? (col.customDef ? col.customDef.width : 10));
+                return `
+                    <div>
+                        <div class="flex justify-between">
+                            <span>${escapeHtml(col.label)}</span>
+                            <span class="font-semibold text-indigo-700">${w.toFixed(1)}%</span>
+                        </div>
+                        <input type="range" min="3" max="35" step="0.5" value="${w}"
+                            oninput="updateColWidth('${col.key}', parseFloat(this.value))"
+                            class="w-full accent-indigo-600">
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateColWidth(colKey, val) {
+            const target = getActiveLayoutTarget();
+            target.colWidths[colKey] = val;
+            const custom = state.customCols.find(c => c.id === colKey);
+            if (custom && state.layoutScope === 'all') custom.width = val;
+            syncLayoutInputsFromTarget();
+            saveLocalCache();
+            renderAll();
+        }
+
+        function equalizeSigColumns() {
+            const target = getActiveLayoutTarget();
+            const avg = ((target.colWidths.sigSender || 14) + (target.colWidths.sigReceiver || 14) + (target.colWidths.sigReturn || 14)) / 3;
+            const rounded = Math.round(avg * 2) / 2;
+            target.colWidths.sigSender = rounded;
+            target.colWidths.sigReceiver = rounded;
+            target.colWidths.sigReturn = rounded;
+            syncLayoutInputsFromTarget();
+            saveLocalCache();
+            renderAll();
+            showToast(`ปรับ 3 ช่องเซ็นกว้างเท่ากัน (${rounded}%) เรียบร้อย`, 'success');
+        }
+
+        function addCustomColumn() {
+            const label = document.getElementById('newCustomColLabel').value.trim();
+            const type = document.getElementById('newCustomColType').value;
+            if (!label) {
+                showToast('กรุณาตั้งชื่อคอลัมน์ก่อนเพิ่ม', 'error');
+                return;
+            }
+            const id = 'custom_' + Date.now();
+            state.customCols.push({ id, label, type, width: 10 });
+            state.globalLayout.colWidths[id] = 10;
+            document.getElementById('newCustomColLabel').value = '';
+            saveLocalCache();
+            renderCustomColsList();
+            syncLayoutInputsFromTarget();
+            renderAll();
+            showToast(`เพิ่มช่อง "${label}" เรียบร้อย`, 'success');
+        }
+
+        function deleteCustomColumn(id) {
+            state.customCols = state.customCols.filter(c => c.id !== id);
+            delete state.globalLayout.colWidths[id];
+            saveLocalCache();
+            renderCustomColsList();
+            syncLayoutInputsFromTarget();
+            renderAll();
+        }
+
+        function renderCustomColsList() {
+            const box = document.getElementById('customColsList');
+            if (!box) return;
+            if (!state.customCols.length) {
+                box.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-1">ยังไม่มีคอลัมน์กำหนดเอง</div>`;
+                return;
+            }
+            box.innerHTML = state.customCols.map(c => `
+                <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
+                    <span><b>${escapeHtml(c.label)}</b> <span class="text-[10px] text-slate-500">(${c.type === 'dots' ? 'เส้นประ' : c.type === 'blank' ? 'ช่องว่าง' : 'ข้อความ'})</span></span>
+                    <button onclick="deleteCustomColumn('${c.id}')" class="text-rose-600 hover:underline text-[11px]">ลบ</button>
+                </div>
+            `).join('');
+        }
+
+        // ลากขยายเส้นขอบคอลัมน์บนหน้าพรีวิวโดยตรง
+        function startColDrag(e, pageKey, colKey) {
+            if (!state.isAdmin) return;
+            e.preventDefault();
+            const table = e.target.closest('table');
+            if (!table) return;
+            const tableWidth = table.getBoundingClientRect().width;
+            const startX = e.clientX;
+            const lay = state.layoutScope === 'page'
+                ? (state.pageLayouts[pageKey] || (state.pageLayouts[pageKey] = JSON.parse(JSON.stringify(state.globalLayout))))
+                : state.globalLayout;
+            const startW = Number(lay.colWidths[colKey] || 10);
+            e.target.classList.add('active');
+
+            const onMove = (ev) => {
+                const dx = ev.clientX - startX;
+                const deltaPct = (dx / tableWidth) * 100;
+                const nextW = Math.max(3, Math.min(40, Math.round((startW + deltaPct) * 2) / 2));
+                lay.colWidths[colKey] = nextW;
+                renderAll();
+            };
+            const onUp = () => {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                saveLocalCache();
+                syncLayoutInputsFromTarget();
+            };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        }
+
+        // ==================== คลังบันทึกข้อมูลรายเทอม / รายปี ====================
+        async function saveCurrentToArchive() {
+            if (!state.isAdmin || !state.adminAuth) {
+                showToast('กรุณาเข้าสู่ระบบแอดมินก่อนบันทึกคลัง', 'error');
+                return;
+            }
+            const academicYear = document.getElementById('arcYearInput').value.trim() || state.config.academicYear || '2568';
+            const academicTerm = document.getElementById('arcTermInput').value.trim() || state.config.academicTerm || '1';
+            const examPeriod = document.getElementById('arcPeriodInput').value.trim() || state.config.examPeriod || 'สอบปลายภาค';
+            const note = document.getElementById('arcNoteInput').value.trim();
+
+            const roomCount = state.data.reduce((sum, g) => sum + (g.rooms ? g.rooms.length : 0), 0);
+            const archiveItem = {
+                id: 'arc_' + Date.now(),
+                academicYear,
+                academicTerm,
+                examPeriod,
+                note,
+                savedAt: new Date().toISOString(),
+                gradeCount: state.data.length,
+                roomCount,
+                payload: buildPayload()
+            };
+
+            state.archives.unshift(archiveItem);
+            saveLocalCache();
+            renderArchiveList();
+
+            setSyncStatus('กำลังบันทึกคลังลง Google Sheets...', 'loading');
+            try {
+                let res = null;
+                if (isInsideAppsScript()) {
+                    res = await new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .apiSaveArchive(state.adminAuth, archiveItem);
+                    });
+                } else if (state.gasWebAppUrl) {
+                    const resp = await fetch(state.gasWebAppUrl, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'saveArchive', auth: state.adminAuth, archiveItem })
+                    });
+                    res = await resp.json();
+                }
+                if (res && res.ok) {
+                    if (Array.isArray(res.archives)) state.archives = res.archives;
+                    saveLocalCache();
+                    renderArchiveList();
+                    setSyncStatus('บันทึกคลังลง Sheets เรียบร้อย', 'ok');
+                    showToast(`บันทึกคลัง เทอม ${academicTerm}/${academicYear} ลง Google Sheets สำเร็จ!`, 'success');
+                } else {
+                    throw new Error((res && res.error) || 'บันทึกคลังไม่สำเร็จ');
+                }
+            } catch (err) {
+                setSyncStatus('บันทึกในเครื่องแล้ว (Sheets ขัดข้อง)', 'error');
+                showToast('บันทึกในเครื่องแล้ว แต่ส่งขึ้น Sheets ไม่สำเร็จ: ' + err.message, 'error');
+            }
+        }
+
+        function loadArchiveItem(id) {
+            const item = state.archives.find(a => a.id === id);
+            if (!item || !item.payload) return;
+            openConfirmModal('เปิดใช้งานคลังข้อมูล', `ต้องการโหลดตารางสอบ เทอม ${item.academicTerm}/${item.academicYear} (${item.examPeriod}) มาแสดงใช่หรือไม่?`, () => {
+                applyPayload(item.payload);
+                state.filters = { grade: 'all', day: 'all', room: 'all' };
+                saveLocalCache();
+                applyThemeAndBranding();
+                syncAllAdminInputs();
+                renderAll();
+                showToast('เปิดใช้งานข้อมูลจากคลังเรียบร้อย', 'success');
+            });
+        }
+
+        function deleteArchiveItem(id) {
+            openConfirmModal('ลบรายการคลังข้อมูล', 'ต้องการลบข้อมูลชุดนี้ออกจากคลังถาวรใช่หรือไม่?', async () => {
+                state.archives = state.archives.filter(a => a.id !== id);
+                saveLocalCache();
+                renderArchiveList();
+
+                try {
+                    if (isInsideAppsScript()) {
+                        await new Promise((resolve, reject) => {
+                            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).apiDeleteArchive(state.adminAuth, id);
+                        });
+                    } else if (state.gasWebAppUrl) {
+                        await fetch(state.gasWebAppUrl, {
+                            method: 'POST',
+                            redirect: 'follow',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'deleteArchive', auth: state.adminAuth, archiveId: id })
+                        });
+                    }
+                    showToast('ลบรายการออกจากคลังเรียบร้อย', 'info');
+                } catch (e) {}
+            });
+        }
+
+        function renderArchiveList() {
+            const yearSel = document.getElementById('arcFilterYear');
+            const box = document.getElementById('archiveListContainer');
+            if (!yearSel || !box) return;
+
+            const years = [...new Set(state.archives.map(a => a.academicYear).filter(Boolean))];
+            const curFilter = yearSel.value || 'all';
+            yearSel.innerHTML = `<option value="all">ทุกปีการศึกษา</option>` + years.map(y => `<option value="${escapeHtml(y)}">ปี ${escapeHtml(y)}</option>`).join('');
+            yearSel.value = years.includes(curFilter) ? curFilter : 'all';
+
+            const filtered = state.archives.filter(a => yearSel.value === 'all' || a.academicYear === yearSel.value);
+            if (!filtered.length) {
+                box.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">ยังไม่มีคลังข้อมูลที่บันทึกไว้</div>`;
+                return;
+            }
+            box.innerHTML = filtered.map(a => {
+                const dt = a.savedAt ? new Date(a.savedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '';
+                return `
+                    <div class="p-3 rounded-xl bg-white border border-slate-200 shadow-xs space-y-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">${escapeHtml(a.examPeriod || 'สอบ')} • เทอม ${escapeHtml(a.academicTerm)}/${escapeHtml(a.academicYear)}</div>
+                                <div class="text-[11px] text-slate-500">${a.gradeCount || 0} ระดับชั้น • ${a.roomCount || 0} ห้อง • ${dt}</div>
+                                ${a.note ? `<div class="text-[11px] text-indigo-700 mt-0.5">${escapeHtml(a.note)}</div>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex gap-1.5 pt-1">
+                            <button onclick="loadArchiveItem('${a.id}')" class="flex-1 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">เปิดใช้งาน</button>
+                            <button onclick="deleteArchiveItem('${a.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold">ลบ</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== ตัวกรองหน้าพรีวิว & การสร้างหน้าเอกสาร A4 ====================
+        function populateViewerFilters() {
+            const gSel = document.getElementById('filterGrade');
+            const dSel = document.getElementById('filterDay');
+            const rSel = document.getElementById('filterRoom');
+
+            const grades = state.data.map(g => g.grade);
+            gSel.innerHTML = `<option value="all">ทุกระดับชั้น (${grades.length})</option>` +
+                grades.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+            gSel.value = grades.includes(state.filters.grade) ? state.filters.grade : 'all';
+            state.filters.grade = gSel.value;
+
+            const activeGrades = state.data.filter(g => state.filters.grade === 'all' || g.grade === state.filters.grade);
+            const days = [...new Set(activeGrades.flatMap(g => (g.days || []).map(d => d.dateTitle)))];
+            const rooms = [...new Set(activeGrades.flatMap(g => g.rooms || []))];
+
+            dSel.innerHTML = `<option value="all">ทุกวันสอบ (${days.length})</option>` +
+                days.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+            dSel.value = days.includes(state.filters.day) ? state.filters.day : 'all';
+            state.filters.day = dSel.value;
+
+            rSel.innerHTML = `<option value="all">ทุกห้องเรียน (${rooms.length})</option>` +
+                rooms.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+            rSel.value = rooms.includes(state.filters.room) ? state.filters.room : 'all';
+            state.filters.room = rSel.value;
+        }
+
+        function onFilterChange() {
+            state.filters.grade = document.getElementById('filterGrade').value;
+            state.filters.day = document.getElementById('filterDay').value;
+            state.filters.room = document.getElementById('filterRoom').value;
+            renderAll();
+        }
+
+        function renderAll() {
+            populateViewerFilters();
+            const container = document.getElementById('pagesContainer');
+            const c = state.config;
+            const isLand = c.orientation === 'landscape';
+            const htmlParts = [];
+            state.renderedPageKeys = [];
+
+            const filteredGrades = state.data.filter(g => state.filters.grade === 'all' || g.grade === state.filters.grade);
+
+            filteredGrades.forEach(gObj => {
+                const rooms = (gObj.rooms && gObj.rooms.length ? gObj.rooms : [`${gObj.grade}/1`])
+                    .filter(r => state.filters.room === 'all' || r === state.filters.room);
+                const days = (gObj.days || [])
+                    .filter(d => state.filters.day === 'all' || d.dateTitle === state.filters.day);
+
+                if (!rooms.length || !days.length) return;
+
+                // 1. หน้าปกประจำระดับชั้น
+                if (c.showCovers) {
+                    htmlParts.push(renderCoverPageHtml(gObj, rooms, days, isLand));
+                }
+
+                // 2. รายการแผ่นใบเซ็นรับ-ส่งข้อสอบ
+                const sheets = [];
+                if (c.splitMode === 'room_day') {
+                    if (c.sortOrder === 'by_day') {
+                        days.forEach(d => rooms.forEach(r => sheets.push({ room: r, day: d })));
+                    } else {
+                        rooms.forEach(r => days.forEach(d => sheets.push({ room: r, day: d })));
+                    }
+                } else {
+                    days.forEach(d => sheets.push({ room: rooms.join(', '), day: d }));
+                }
+
+                sheets.forEach(sh => {
+                    const pageKey = `${gObj.grade}__${sh.room}__${sh.day.dateTitle}`;
+                    const label = `${gObj.grade} • ${sh.room} • ${sh.day.dateTitle}`;
+                    state.renderedPageKeys.push({ key: pageKey, label });
+                    htmlParts.push(renderSheetPageHtml(gObj, sh.room, sh.day, pageKey, isLand));
+                });
+            });
+
+            if (!htmlParts.length) {
+                container.innerHTML = `<div class="text-center py-20 text-slate-500 text-sm">ไม่พบเอกสารตามเงื่อนไขที่กรอง</div>`;
+            } else {
+                container.innerHTML = htmlParts.join('');
+            }
+            document.getElementById('pageCountSummary').textContent = `แสดงทั้งหมด ${htmlParts.length} หน้า`;
+            refreshLayoutTargetPageSelect();
+            lucide.createIcons();
+        }
+
+        // ==================== สร้าง HTML หน้าปกน่ารัก ====================
+        function renderCoverPageHtml(gObj, rooms, days, isLand) {
+            const c = state.config;
+            const hex = getCoverColorForGrade(gObj.grade);
+            const style = c.coverStyle || 'pastel';
+            const logoHtml = c.schoolLogo
+                ? `<img src="${c.schoolLogo}" class="w-24 h-24 object-contain mx-auto mb-3 drop-shadow-sm">`
+                : `<div class="w-20 h-20 rounded-3xl mx-auto mb-3 flex items-center justify-center text-4xl shadow-md bg-white/90">📚</div>`;
+
+            const decoTop = style === 'cloud'
+                ? `<div style="position:absolute;top:-40px;left:-40px;width:220px;height:220px;border-radius:999px;background:${hex};opacity:0.16;"></div>
+                   <div style="position:absolute;top:-20px;right:-30px;width:180px;height:180px;border-radius:999px;background:${hex};opacity:0.12;"></div>
+                   <div style="position:absolute;bottom:-50px;right:40px;width:260px;height:260px;border-radius:999px;background:${hex};opacity:0.15;"></div>`
+                : style === 'stationery'
+                ? `<div style="position:absolute;inset:14mm;border:3px dashed ${hex};border-radius:24px;opacity:0.45;pointer-events:none;"></div>
+                   <div style="position:absolute;top:22mm;left:22mm;font-size:28px;opacity:0.6;">✏️</div>
+                   <div style="position:absolute;top:22mm;right:22mm;font-size:28px;opacity:0.6;">📎</div>
+                   <div style="position:absolute;bottom:22mm;left:22mm;font-size:28px;opacity:0.6;">📐</div>
+                   <div style="position:absolute;bottom:22mm;right:22mm;font-size:28px;opacity:0.6;">🌟</div>`
+                : `<div style="position:absolute;top:0;left:0;right:0;height:28mm;background:${hex};border-bottom-left-radius:48% 14mm;border-bottom-right-radius:48% 14mm;opacity:0.92;"></div>
+                   <div style="position:absolute;bottom:0;left:0;right:0;height:18mm;background:${hex};border-top-left-radius:48% 10mm;border-top-right-radius:48% 10mm;opacity:0.85;"></div>`;
+
+            const bgSoft = `${hex}14`;
+
+            return `
+                <div class="a4-page ${isLand ? 'landscape' : ''}" style="background:${bgSoft};display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24mm 18mm;text-align:center;">
+                    ${decoTop}
+                    <div style="position:relative;z-index:2;width:100%;max-width:155mm;background:rgba(255,255,255,0.94);border:2.5px solid ${hex};border-radius:28px;padding:18mm 14mm;box-shadow:0 12px 30px ${hex}22;">
+                        ${logoHtml}
+                        <div style="font-size:1.15em;font-weight:700;color:#334155;">${escapeHtml(c.schoolName || '')}</div>
+                        <div style="display:inline-block;margin:10px 0 14px 0;padding:6px 22px;border-radius:999px;background:${hex};color:#ffffff;font-weight:700;font-size:1.1em;">
+                            ${escapeHtml(c.examPeriod || 'สอบปลายภาค')} • ภาคเรียนที่ ${escapeHtml(c.academicTerm || '')}/${escapeHtml(c.academicYear || '')}
+                        </div>
+                        <h2 style="font-size:2.1em;font-weight:800;color:#0f172a;margin:6px 0 8px 0;line-height:1.25;">
+                            แบบลงลายมือชื่อรับ-ส่งข้อสอบ
+                        </h2>
+                        <div style="display:inline-block;margin:10px auto 16px auto;padding:10px 36px;border-radius:20px;background:${hex}1a;border:2px solid ${hex};color:${hex};font-size:2.6em;font-weight:800;">
+                            ระดับชั้น ${escapeHtml(gObj.grade)}
+                        </div>
+                        <div style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:12px 16px;margin-top:8px;font-size:0.98em;">
+                            <div style="margin-bottom:6px;"><b style="color:${hex};">ห้องเรียน:</b> ${escapeHtml(rooms.join(' , '))}</div>
+                            <div><b style="color:${hex};">กำหนดวันสอบ:</b> ${days.map(d => escapeHtml(d.dateTitle)).join(' / ')}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==================== สร้าง HTML แผ่นตารางใบเซ็นรับ-ส่งข้อสอบ ====================
+        function renderSheetPageHtml(gObj, roomName, dayObj, pageKey, isLand) {
+            const c = state.config;
+            const lay = getEffectiveLayout(pageKey);
+            const cols = getVisibleColumns();
+            const hex = getCoverColorForGrade(gObj.grade);
+
+            // คำนวณสัดส่วนความกว้างคอลัมน์ให้รวมครบ 100% เสมอ
+            const rawWeights = cols.map(col => Number(lay.colWidths[col.key] ?? (col.customDef ? col.customDef.width : 10)));
+            const totalW = rawWeights.reduce((a, b) => a + b, 0) || 100;
+            const normWidths = rawWeights.map(w => (w / totalW) * 100);
+
+            const colgroupHtml = `<colgroup>${normWidths.map(w => `<col style="width:${w.toFixed(2)}%;">`).join('')}</colgroup>`;
+
+            const theadHtml = `
+                <tr>
+                    ${cols.map((col, idx) => `
+                        <th style="padding:7px ${lay.cellPadX}px;">
+                            ${escapeHtml(col.label)}
+                            ${state.isAdmin && idx < cols.length - 1 ? `<div class="col-resizer" onmousedown="startColDrag(event, '${escapeJs(pageKey)}', '${col.key}')" title="ลากเพื่อปรับความกว้าง"></div>` : ''}
+                        </th>
+                    `).join('')}
+                </tr>
+            `;
+
+            let runNo = 0;
+            const tbodyHtml = (dayObj.items || []).map(it => {
+                if (it.isBreak) {
+                    return `
+                        <tr style="background:#fffbeb;">
+                            <td colspan="${cols.length}" style="text-align:center;font-weight:700;padding:7px;color:#92400e;">
+                                ${it.time ? `(${escapeHtml(it.time)}) ` : ''}${escapeHtml(it.subject || 'พักรับประทานอาหารกลางวัน')}
+                            </td>
+                        </tr>
+                    `;
+                }
+                runNo++;
+                return `
+                    <tr style="height:${lay.rowHeight}px;">
+                        ${cols.map(col => {
+                            const pad = `padding:4px ${lay.cellPadX}px;`;
+                            if (col.key === 'no') return `<td style="${pad}text-align:center;font-weight:600;">${runNo}</td>`;
+                            if (col.key === 'time') return `<td class="col-time" style="${pad}">${escapeHtml(it.time || '')}</td>`;
+                            if (col.key === 'code') return `<td style="${pad}text-align:center;">${escapeHtml(it.code || '')}</td>`;
+                            if (col.key === 'subject') return `<td style="${pad}">${escapeHtml(it.subject || '')}</td>`;
+                            if (col.key === 'room') return `<td style="${pad}text-align:center;">${escapeHtml(roomName)}</td>`;
+                            if (col.key === 'teacher') return `<td class="col-teacher" style="${pad}">${escapeHtml(it.teacher || '')}</td>`;
+                            if (col.key === 'sigSender' || col.key === 'sigReceiver' || col.key === 'sigReturn') {
+                                return `<td style="${pad}text-align:center;vertical-align:bottom;">${c.showSigDots ? '<div class="sig-dots"></div>' : ''}</td>`;
+                            }
+                            // คอลัมน์กำหนดเอง
+                            if (col.customDef) {
+                                if (col.customDef.type === 'dots') {
+                                    return `<td style="${pad}text-align:center;vertical-align:bottom;"><div class="sig-dots"></div></td>`;
+                                }
+                                return `<td style="${pad}text-align:center;"></td>`;
+                            }
+                            return `<td style="${pad}"></td>`;
+                        }).join('')}
+                    </tr>
+                `;
+            }).join('');
+
+            const hasCustomPageSize = Boolean(state.pageLayouts[pageKey]);
+
+            return `
+                <div class="a4-page ${isLand ? 'landscape' : ''}" style="padding:${lay.marginTop}mm ${lay.marginRight}mm ${lay.marginBottom}mm ${lay.marginLeft}mm;">
+                    ${state.isAdmin ? `
+                        <div class="page-admin-bar no-print">
+                            <button onclick="focusPageLayoutFromPreview('${escapeJs(pageKey)}')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold shadow-sm border ${hasCustomPageSize ? 'bg-amber-500 text-white border-amber-600' : 'bg-white/95 text-indigo-700 border-indigo-200 hover:bg-indigo-50'}">
+                                ⚙ ปรับขนาดหน้านี้ ${hasCustomPageSize ? '(กำหนดเอง)' : ''}
+                            </button>
+                        </div>
+                    ` : ''}
+
+                    <!-- หัวกระดาษ -->
+                    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid ${hex};padding-bottom:8px;margin-bottom:10px;">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            ${c.schoolLogo ? `<img src="${c.schoolLogo}" style="width:40px;height:40px;object-fit:contain;">` : ''}
+                            <div>
+                                <div style="font-size:1.18em;font-weight:700;color:#0f172a;">
+                                    ใบลงลายมือชื่อรับ-ส่งข้อสอบ ${escapeHtml(c.examPeriod || '')} ภาคเรียนที่ ${escapeHtml(c.academicTerm || '')}/${escapeHtml(c.academicYear || '')}
+                                </div>
+                                <div style="font-size:0.95em;color:#334155;">
+                                    ${escapeHtml(c.schoolName || '')} • <b>${escapeHtml(dayObj.dateTitle)}</b>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="display:inline-block;padding:4px 14px;border-radius:10px;background:${hex}1a;border:1.5px solid ${hex};color:${hex};font-weight:800;font-size:1.15em;">
+                                ห้อง ${escapeHtml(roomName)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ตารางรายวิชา -->
+                    <table class="exam-table">
+                        ${colgroupHtml}
+                        <thead>${theadHtml}</thead>
+                        <tbody>${tbodyHtml}</tbody>
+                    </table>
+
+                    <!-- ท้ายกระดาษ -->
+                    <div style="margin-top:16px;display:flex;justify-content:space-between;font-size:0.92em;color:#334155;padding:0 12px;">
+                        <div>หมายเหตุ: กรุณาตรวจสอบจำนวนชุดข้อสอบและกระดาษคำตอบก่อนลงลายมือชื่อ</div>
+                        <div>ลงชื่อ ...................................................... ผู้ตรวจสอบ</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==================== ส่งออก PDF โดยตรง ====================
+        function exportToPdf() {
+            const el = document.getElementById('pagesContainer');
+            if (!el || !el.children.length) {
+                showToast('ไม่มีหน้าเอกสารสำหรับส่งออก PDF', 'error');
+                return;
+            }
+            showToast('กำลังสร้างไฟล์ PDF กรุณารอสักครู่...', 'info');
+            const isLand = state.config.orientation === 'landscape';
+            const opt = {
+                margin: 0,
+                filename: `ใบเซ็นรับส่งข้อสอบ_เทอม${state.config.academicTerm}_${state.config.academicYear}.pdf`,
+                image: { type: 'jpeg', quality: 0.96 },
+                html2canvas: { scale: 2, useCORS: true, ignoreElements: (node) => node.classList && node.classList.contains('no-print') },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: isLand ? 'landscape' : 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
+            };
+            html2pdf().set(opt).from(el).save().then(() => {
+                showToast('ดาวน์โหลดไฟล์ PDF เรียบร้อยแล้ว!', 'success');
+            }).catch(() => {
+                showToast('แนะนำให้ใช้ปุ่ม "พิมพ์ / บันทึก PDF" เพื่อความคมชัดสูงสุด', 'info');
+            });
+        }
+
+        // ==================== ฟังก์ชันช่วยเหลือ ====================
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+        function escapeJs(str) {
+            return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+    </script>
+</body>
+</html>
