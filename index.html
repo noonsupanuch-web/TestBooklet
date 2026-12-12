@@ -408,6 +408,14 @@
                             </div>
                         </div>
 
+                        <!-- ตัวกรองดู/แก้ไขรายวิชาเฉพาะห้องเรียน -->
+                        <div class="flex items-center gap-2 bg-indigo-50/70 p-2 rounded-xl border border-indigo-100">
+                            <span class="text-[11px] font-semibold text-indigo-700 shrink-0"><i class="fa-solid fa-filter mr-1"></i>กรองห้อง:</span>
+                            <select id="edit-room-filter-select" onchange="onEditRoomFilterChange(this.value)" class="flex-1 rounded-lg border border-indigo-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+                                <option value="ALL">ทุกห้อง (แสดงทั้งหมด)</option>
+                            </select>
+                        </div>
+
                         <div id="subject-editor-list" class="space-y-2 max-h-[340px] overflow-y-auto custom-scroll pr-1"></div>
                     </div>
                 </div>
@@ -1091,6 +1099,7 @@
             data: JSON.parse(JSON.stringify(INITIAL_DATA)),
             editGradeIdx: 0,
             editDayIdx: 0,
+            editRoomFilter: 'ALL',
             moveMode: 'row',
             dragSrcIdx: null,
             filterGrade: 'ALL',
@@ -1488,76 +1497,230 @@
 
         // ==================== นำเข้า & ส่งออก Excel ====================
 
-        // แปลงข้อความเวลา (เช่น "08.30 - 09.30" หรือ "9:40-10:40") เป็นนาทีสำหรับเรียงลำดับ
+        // จัดรูปแบบชื่อห้องเดี่ยวให้เป็นมาตรฐาน เช่น "1/1", "ห้อง ม.1/1" -> "ม.1/1"
+        function normalizeSingleRoomToken(token, fallbackGradeNum = null) {
+            let t = String(token || '').trim();
+            if (!t || /^(-|ทุกห้อง|ทั้งหมด|all)$/i.test(t)) return '';
+            t = t.replace(/^ห้อง(?:เรียน|สอบ)?\s*/i, '').trim();
+            const mGradeRoom = t.match(/^(?:ชั้น\s*)?(?:ม\.?\s*)?([1-6])\s*\/\s*(\d+)$/);
+            if (mGradeRoom) {
+                return `ม.${mGradeRoom[1]}/${parseInt(mGradeRoom[2], 10)}`;
+            }
+            return t;
+        }
+
+        // แยกและกระจายรายชื่อห้องเรียน รองรับทั้ง "ม.1/1", "1/1-1/4", "ม.1/1-4", "ม.1/1, 2, 3", "ม.1/1 ม.1/2"
+        function expandRoomList(rawText, defaultGradeNum = null) {
+            const text = String(rawText || '').trim();
+            if (!text || /^(-|ทุกห้อง|ทั้งหมด|all)$/i.test(text)) return [];
+
+            let cleaned = text
+                .replace(/ถึง/g, '-')
+                .replace(/[–—]/g, '-')
+                .replace(/และ/g, ',')
+                .replace(/[;،；]/g, ',')
+                .replace(/(\/\d+)\s+(?=(?:ม\.?\s*)?[1-6]\s*\/)/g, '$1, ');
+
+            const parts = cleaned.split(',').map(s => s.trim()).filter(Boolean);
+            const result = [];
+            let lastGrade = defaultGradeNum;
+            let hasSlashFormat = /\d\s*\/\s*\d/.test(cleaned);
+
+            parts.forEach(part => {
+                // ช่วงห้อง เช่น ม.1/1 - ม.1/4, ม.1/1-4, 1/1-1/4
+                const rangeFull = part.match(/^(?:ห้อง(?:เรียน|สอบ)?\s*)?(?:ชั้น\s*)?(?:ม\.?\s*)?([1-6])\s*\/\s*(\d+)\s*-\s*(?:(?:ชั้น\s*)?(?:ม\.?\s*)?([1-6])\s*\/\s*)?(\d+)$/);
+                if (rangeFull) {
+                    const g = parseInt(rangeFull[1], 10);
+                    const startR = parseInt(rangeFull[2], 10);
+                    const endR = parseInt(rangeFull[4], 10);
+                    lastGrade = g;
+                    hasSlashFormat = true;
+                    if (endR >= startR && (endR - startR) <= 30) {
+                        for (let r = startR; r <= endR; r++) result.push(`ม.${g}/${r}`);
+                    } else {
+                        result.push(`ม.${g}/${startR}`, `ม.${g}/${endR}`);
+                    }
+                    return;
+                }
+
+                // ช่วงสั้นหลังจุลภาค เช่น ม.1/1-3, 5-7
+                const rangeShort = part.match(/^(\d+)\s*-\s*(\d+)$/);
+                if (rangeShort && lastGrade && hasSlashFormat) {
+                    const startR = parseInt(rangeShort[1], 10);
+                    const endR = parseInt(rangeShort[2], 10);
+                    if (endR >= startR && (endR - startR) <= 30) {
+                        for (let r = startR; r <= endR; r++) result.push(`ม.${lastGrade}/${r}`);
+                        return;
+                    }
+                }
+
+                // ห้องเดี่ยว ม.1/2 หรือ 1/2
+                const singleSlash = part.match(/^(?:ห้อง(?:เรียน|สอบ)?\s*)?(?:ชั้น\s*)?(?:ม\.?\s*)?([1-6])\s*\/\s*(\d+)$/);
+                if (singleSlash) {
+                    const g = parseInt(singleSlash[1], 10);
+                    const r = parseInt(singleSlash[2], 10);
+                    lastGrade = g;
+                    hasSlashFormat = true;
+                    result.push(`ม.${g}/${r}`);
+                    return;
+                }
+
+                // ตัวเลขห้องต่อท้ายจุลภาค เช่น ม.1/1, 2, 3
+                if (/^\d+$/.test(part) && lastGrade && hasSlashFormat) {
+                    result.push(`ม.${lastGrade}/${parseInt(part, 10)}`);
+                    return;
+                }
+
+                const norm = normalizeSingleRoomToken(part, lastGrade);
+                if (norm) result.push(norm);
+            });
+
+            return Array.from(new Set(result));
+        }
+
+        // เรียงชื่อห้องตามลำดับตัวเลขธรรมชาติ (ม.1/1, ม.1/2, ..., ม.1/10)
+        function sortRoomsNaturally(rooms) {
+            return Array.from(new Set((rooms || []).filter(Boolean))).sort((a, b) =>
+                String(a).localeCompare(String(b), 'th', { numeric: true, sensitivity: 'base' })
+            );
+        }
+
+        // ตรวจสอบว่ารายวิชานี้ตรงกับห้องเรียนที่กำลังแสดงหรือไม่
+        function itemMatchesRoom(item, roomLabel, gradeNum = null) {
+            if (!roomLabel) return true;
+            if (!item || !item.room || !String(item.room).trim()) return true;
+            const itemRooms = expandRoomList(item.room, gradeNum);
+            if (itemRooms.length === 0) return true;
+            const targetNorm = normalizeSingleRoomToken(roomLabel, gradeNum) || String(roomLabel).trim();
+            return itemRooms.includes(targetNorm) || itemRooms.includes(String(roomLabel).trim());
+        }
+
+        // ดึงเฉพาะรายวิชาของห้องเรียนนั้นๆ พร้อมเรียงตามเวลาสอบ
+        function getItemsForRoom(items, roomLabel, gradeNum = null) {
+            const matched = (items || []).filter(it => {
+                if (it.isBreak) {
+                    return !it.room || !String(it.room).trim() || itemMatchesRoom(it, roomLabel, gradeNum);
+                }
+                return itemMatchesRoom(it, roomLabel, gradeNum);
+            });
+            const sorted = sortItemsByTime(matched);
+            return sorted.filter((it, idx, arr) => {
+                if (!it.isBreak || !it.autoBreak) return true;
+                const hasBefore = arr.slice(0, idx).some(x => !x.isBreak);
+                const hasAfter = arr.slice(idx + 1).some(x => !x.isBreak);
+                return hasBefore && hasAfter;
+            });
+        }
+
+        // แปลงเลขไทย (๐-๙) เป็นเลขอารบิก (0-9)
+        function normalizeThaiDigits(str) {
+            return String(str || '').replace(/[๐-๙]/g, ch => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(ch)));
+        }
+
+        // แปลงข้อความเวลา (เช่น "08.30 - 09.30" หรือ "09.00-10.00 น." หรือ "9:40-10:40") เป็นนาทีสำหรับเรียงลำดับ
         function parseTimeRangeToMinutes(timeStr) {
-            const text = String(timeStr || '').replace(/น\.?/g, '').trim();
-            const matches = text.match(/(\d{1,2})\s*[:.]\s*(\d{2})/g);
-            if (!matches || matches.length === 0) {
+            const text = normalizeThaiDigits(timeStr).trim();
+            if (!text) return { start: 9999, end: 9999, startStr: '', endStr: '' };
+
+            const matches = Array.from(text.matchAll(/(\d{1,2})\s*[.:]\s*(\d{2})/g));
+            if (matches.length === 0) {
                 return { start: 9999, end: 9999, startStr: '', endStr: '' };
             }
-            const toMin = (t) => {
-                const p = t.split(/[:.]/);
-                return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+
+            const parseMatch = (m) => {
+                const hh = parseInt(m[1], 10);
+                const mm = parseInt(m[2], 10);
+                const mins = hh * 60 + mm;
+                const formatted = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
+                return { mins, formatted };
             };
-            const start = toMin(matches[0]);
-            const end = matches.length > 1 ? toMin(matches[1]) : start + 60;
+
+            const first = parseMatch(matches[0]);
+            const second = matches.length >= 2 ? parseMatch(matches[1]) : first;
+
             return {
-                start,
-                end,
-                startStr: matches[0].replace(':', '.'),
-                endStr: matches.length > 1 ? matches[1].replace(':', '.') : ''
+                start: first.mins,
+                end: second.mins,
+                startStr: first.formatted,
+                endStr: second.formatted
             };
         }
 
-        // แปลงชื่อวันสอบเป็นคีย์สำหรับเรียงลำดับตามวันที่ (รองรับวันที่ไทย, DD/MM/YYYY และ วันสอบที่ 1, 2, ...)
-        function parseThaiDateSortKey(dateTitle, originalIdx = 0) {
-            const text = String(dateTitle || '').trim();
-            const thaiMonths = [
-                'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-                'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
-            ];
-            const thaiShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        // แปลงชื่อวันสอบหรือวันที่ภาษาไทยเป็นค่าตัวเลขสำหรับเรียงลำดับวันสอบ
+        function parseThaiDateSortKey(dateTitle, fallbackIdx = 0) {
+            const text = normalizeThaiDigits(dateTitle).trim();
+            if (!text) return 200000000 + fallbackIdx;
 
-            // ตรวจจับวันที่ภาษาไทย เช่น 5 มกราคม 2569 หรือ 5 ม.ค. 69
-            let monthIdx = -1;
-            for (let i = 0; i < 12; i++) {
-                if (text.includes(thaiMonths[i]) || text.includes(thaiShort[i])) {
-                    monthIdx = i + 1;
-                    break;
+            const thaiMonths = [
+                { num: 1, patterns: ['มกราคม', 'ม.ค.'] },
+                { num: 2, patterns: ['กุมภาพันธ์', 'ก.พ.'] },
+                { num: 3, patterns: ['มีนาคม', 'มี.ค.'] },
+                { num: 4, patterns: ['เมษายน', 'เม.ย.'] },
+                { num: 5, patterns: ['พฤษภาคม', 'พ.ค.'] },
+                { num: 6, patterns: ['มิถุนายน', 'มิ.ย.'] },
+                { num: 7, patterns: ['กรกฎาคม', 'ก.ค.'] },
+                { num: 8, patterns: ['สิงหาคม', 'ส.ค.'] },
+                { num: 9, patterns: ['กันยายน', 'ก.ย.'] },
+                { num: 10, patterns: ['ตุลาคม', 'ต.ค.'] },
+                { num: 11, patterns: ['พฤศจิกายน', 'พ.ย.'] },
+                { num: 12, patterns: ['ธันวาคม', 'ธ.ค.'] }
+            ];
+
+            // รูปแบบวันที่ภาษาไทย เช่น "5 มกราคม 2569" หรือ "12 ม.ค. 69"
+            for (const mObj of thaiMonths) {
+                for (const p of mObj.patterns) {
+                    const escapedP = p.replace(/\./g, '\\.');
+                    const regex = new RegExp(`(\\d{1,2})\\s*${escapedP}\\s*(?:พ\\.ศ\\.\\s*)?(\\d{2,4})?`);
+                    const m = text.match(regex);
+                    if (m) {
+                        const day = parseInt(m[1], 10);
+                        let year = m[2] ? parseInt(m[2], 10) : 2568;
+                        if (year < 100) year += 2500;
+                        if (year < 2400) year += 543;
+                        return year * 10000 + mObj.num * 100 + day;
+                    }
                 }
             }
-            if (monthIdx > 0) {
-                const dayMatch = text.match(/(?:^|\s|ที่\s*)(\d{1,2})(?=\s*(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.))/);
-                const yearMatch = text.match(/(25\d{2}|20\d{2})/);
-                const d = dayMatch ? parseInt(dayMatch[1], 10) : 1;
-                const y = yearMatch ? parseInt(yearMatch[1], 10) : 2569;
-                return y * 10000 + monthIdx * 100 + d;
+
+            // รูปแบบ DD/MM/YYYY หรือ DD-MM-YYYY
+            const dmy = text.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+            if (dmy) {
+                const day = parseInt(dmy[1], 10);
+                const month = parseInt(dmy[2], 10);
+                let year = parseInt(dmy[3], 10);
+                if (year < 100) year += 2500;
+                if (year < 2400) year += 543;
+                return year * 10000 + month * 100 + day;
             }
 
-            // ตรวจจับรูปแบบ DD/MM/YYYY หรือ YYYY-MM-DD
-            const slashMatch = text.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
-            if (slashMatch) {
-                let d = parseInt(slashMatch[1], 10);
-                let m = parseInt(slashMatch[2], 10);
-                let y = parseInt(slashMatch[3], 10);
-                if (y < 100) y += 2500;
-                return y * 10000 + m * 100 + d;
+            // รูปแบบ YYYY-MM-DD
+            const ymd = text.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (ymd) {
+                let year = parseInt(ymd[1], 10);
+                if (year < 2400) year += 543;
+                return year * 10000 + parseInt(ymd[2], 10) * 100 + parseInt(ymd[3], 10);
             }
 
-            // ตรวจจับ "วันสอบที่ 1", "วันที่ 2"
-            const dayNumMatch = text.match(/วัน(?:สอบ)?(?:ที่)?\s*(\d+)/);
-            if (dayNumMatch) {
-                return parseInt(dayNumMatch[1], 10);
+            // รูปแบบ "วันสอบที่ 1", "วันที่ 2"
+            const dayNum = text.match(/วัน(?:สอบ)?ที่\s*(\d+)/);
+            if (dayNum) {
+                return 100000000 + parseInt(dayNum[1], 10);
             }
 
-            return 100000 + originalIdx;
+            return 200000000 + fallbackIdx;
         }
 
-        // เรียงรายวิชาภายในวันตามเวลาสอบจากเช้าไปบ่าย
+        // เรียงรายวิชาภายในวันตามเวลาสอบจากเช้าไปบ่าย (และตามห้องเรียนหากเวลาเท่ากัน)
         function sortItemsByTime(items) {
             return items
                 .map((item, idx) => ({ item, idx, start: parseTimeRangeToMinutes(item.time).start }))
-                .sort((a, b) => (a.start !== b.start ? a.start - b.start : a.idx - b.idx))
+                .sort((a, b) => {
+                    if (a.start !== b.start) return a.start - b.start;
+                    const rA = String(a.item.room || '');
+                    const rB = String(b.item.room || '');
+                    if (rA !== rB) return rA.localeCompare(rB, 'th', { numeric: true, sensitivity: 'base' });
+                    return a.idx - b.idx;
+                })
                 .map(x => x.item);
         }
 
@@ -1595,13 +1758,14 @@
                     subject: breakLabel,
                     teacher: '',
                     room: '',
-                    isBreak: true
+                    isBreak: true,
+                    autoBreak: true
                 });
             }
             return sorted;
         }
 
-        function parseSheetRowsToItems(rows, fallbackGrade) {
+        function parseSheetRowsToItems(rows, fallbackGrade, fallbackDay) {
             if (!Array.isArray(rows) || rows.length === 0) return [];
             const records = [];
             let headerIdx = -1;
@@ -1613,21 +1777,55 @@
                 if (joined.includes('วิชา') || joined.includes('subject') || joined.includes('รหัส')) {
                     headerIdx = i;
                     row.forEach((cell, idx) => {
-                        if (cell.includes('ชั้น') || cell.includes('ระดับ') || cell.includes('grade')) colMap.grade = idx;
-                        else if (cell.includes('ห้อง') || cell.includes('room')) colMap.room = idx;
-                        else if (cell.includes('วัน') || cell.includes('date')) colMap.day = idx;
-                        else if (cell.includes('เวลา') || cell.includes('time')) colMap.time = idx;
-                        else if (cell.includes('รหัส') || cell.includes('code')) colMap.code = idx;
-                        else if (cell.includes('รายวิชา') || cell.includes('วิชา') || cell.includes('subject')) colMap.subject = idx;
-                        else if (cell.includes('ครู') || cell.includes('ผู้สอน') || cell.includes('teacher')) colMap.teacher = idx;
+                        const c = cell.replace(/\s+/g, '');
+                        if ((c.includes('ชั้น') || c.includes('ระดับ')) && c.includes('ห้อง')) {
+                            if (colMap.grade === undefined) colMap.grade = idx;
+                            if (colMap.room === undefined) colMap.room = idx;
+                        } else if (c.includes('ห้องเรียน')) {
+                            colMap.room = idx;
+                        } else if (c.includes('ห้อง') || c.includes('room') || c.includes('กลุ่มเรียน')) {
+                            if (colMap.room === undefined) colMap.room = idx;
+                        } else if (c.includes('ชั้น') || c.includes('ระดับ') || c.includes('grade') || c.includes('class')) {
+                            if (colMap.grade === undefined) colMap.grade = idx;
+                        } else if (c.includes('เวลา') || c.includes('time')) {
+                            if (colMap.time === undefined) colMap.time = idx;
+                        } else if (c.includes('วัน') || c.includes('date')) {
+                            if (colMap.day === undefined) colMap.day = idx;
+                        } else if (c.includes('รหัส') || c.includes('code')) {
+                            if (colMap.code === undefined) colMap.code = idx;
+                        } else if (c.includes('รายวิชา') || c.includes('ชื่อวิชา') || c.includes('วิชา') || c.includes('subject')) {
+                            if (colMap.subject === undefined) colMap.subject = idx;
+                        } else if (c.includes('ครู') || c.includes('ผู้สอน') || c.includes('อาจารย์') || c.includes('teacher')) {
+                            if (colMap.teacher === undefined) colMap.teacher = idx;
+                        }
                     });
                     break;
                 }
             }
 
-            let lastGrade = fallbackGrade || 'ชั้นมัธยมศึกษาปีที่ 1';
-            let lastDay = 'วันสอบที่ 1';
             const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
+
+            // หากไม่พบหัวคอลัมน์ห้องเรียน แต่มีคอลัมน์ที่ข้อมูลเป็นรูปแบบ "ม.1/1" หรือ "1/1" ให้จับคู่เป็นคอลัมน์ห้องอัตโนมัติ
+            if (headerIdx >= 0 && colMap.room === undefined) {
+                const usedCols = new Set(Object.values(colMap));
+                const sampleRows = rows.slice(startRow, Math.min(rows.length, startRow + 25));
+                const maxCols = sampleRows.reduce((m, r) => Math.max(m, (r && r.length) || 0), 0);
+                for (let c = 0; c < maxCols; c++) {
+                    if (usedCols.has(c)) continue;
+                    const vals = sampleRows.map(r => String((r && r[c]) || '').trim()).filter(Boolean);
+                    if (vals.length === 0) continue;
+                    const roomLike = vals.filter(v => /(?:ม\.?\s*)?[1-6]\s*\/\s*\d+/.test(v)).length;
+                    if (roomLike / vals.length >= 0.4) {
+                        colMap.room = c;
+                        break;
+                    }
+                }
+            }
+
+            let lastGrade = fallbackGrade || 'ชั้นมัธยมศึกษาปีที่ 1';
+            let lastDay = fallbackDay || 'วันสอบที่ 1';
+            let lastRoom = '';
+            let lastTime = '';
 
             for (let r = startRow; r < rows.length; r++) {
                 const row = rows[r];
@@ -1661,16 +1859,63 @@
                     }
                 }
 
-                if (grade) lastGrade = normalizeGradeName(grade);
-                if (day) lastDay = day;
+                // ถ้าคอลัมน์ grade มีรูปแบบห้องติดมาด้วย (เช่น ม.1/1) และ room ว่าง ให้ดึงห้องจาก grade ด้วย
+                if (!room && grade && /\d\s*\/\s*\d/.test(grade)) {
+                    room = grade;
+                }
+                // ถ้า grade ว่าง แต่ room มีเลขระดับชั้น (เช่น ม.2/1) ให้ดึงระดับชั้นจาก room
+                if (!grade && room && /(?:ม\.?\s*)?([1-6])\s*\/\s*\d+/.test(room)) {
+                    const gm = room.match(/(?:ม\.?\s*)?([1-6])\s*\/\s*\d+/);
+                    if (gm) grade = `ชั้นมัธยมศึกษาปีที่ ${gm[1]}`;
+                }
+
+                if (grade) {
+                    const normG = normalizeGradeName(grade);
+                    if (normG !== lastGrade) {
+                        lastRoom = '';
+                        lastTime = '';
+                    }
+                    lastGrade = normG;
+                }
+                if (day) {
+                    if (day !== lastDay) {
+                        lastTime = '';
+                    }
+                    lastDay = day;
+                }
 
                 const joinedLine = `${code} ${subject}`.trim();
                 if (!joinedLine && !time) continue;
 
                 const isBreak = /พัก|อาหารกลางวัน|break|lunch/i.test(joinedLine);
+
+                // รองรับไฟล์ที่เว้นเซลล์ห้องหรือเวลาไว้ในแถวถัดไปของกลุ่มเดียวกัน
+                if (!isBreak) {
+                    if (room) {
+                        if (/^(ทุกห้อง|ทั้งหมด|all|-)$/i.test(room)) {
+                            room = '';
+                            lastRoom = '';
+                        } else {
+                            lastRoom = room;
+                        }
+                    } else if (colMap.room !== undefined && lastRoom) {
+                        room = lastRoom;
+                    }
+
+                    if (time) {
+                        lastTime = time;
+                    } else if (colMap.time !== undefined && lastTime) {
+                        time = lastTime;
+                    }
+                }
+
+                const gradeNum = extractGradeNumber(lastGrade);
+                const expandedRooms = isBreak ? [] : expandRoomList(room, gradeNum);
+
                 records.push({
                     grade: lastGrade,
-                    room,
+                    rooms: expandedRooms,
+                    room: expandedRooms.join(', '),
                     day: lastDay,
                     time,
                     code: isBreak ? '' : code,
@@ -1688,15 +1933,57 @@
             const reader = new FileReader();
             reader.onload = function (e) {
                 try {
-                    const data = new Uint8Array(e.target.result);
-                    const wb = XLSX.read(data, { type: 'array' });
+                    const rawBuffer = e.target.result;
+                    let wb;
+                    // รองรับไฟล์ CSV ภาษาไทยทั้งแบบ UTF-8 และ Windows-874 (TIS-620)
+                    if (/\.csv$/i.test(file.name || '')) {
+                        let text = new TextDecoder('utf-8').decode(rawBuffer);
+                        if (text.includes('\uFFFD')) {
+                            try {
+                                text = new TextDecoder('windows-874').decode(rawBuffer);
+                            } catch (decErr) {}
+                        }
+                        wb = XLSX.read(text, { type: 'string' });
+                    } else {
+                        const data = new Uint8Array(rawBuffer);
+                        wb = XLSX.read(data, { type: 'array' });
+                    }
+
+                    const extractGradeFromTitle = (txt) => {
+                        const m = String(txt || '').match(/ม\.?\s*([1-6])|มัธยมศึกษาปีที่\s*([1-6])/);
+                        return m ? `ชั้นมัธยมศึกษาปีที่ ${m[1] || m[2]}` : '';
+                    };
+                    const extractDayFromTitle = (txt) => {
+                        const m = String(txt || '').match(/วัน(?:สอบ)?ที่\s*(\d+)/);
+                        return m ? `วันสอบที่ ${m[1]}` : '';
+                    };
+
+                    const fileFallbackGrade = extractGradeFromTitle(file.name);
+                    const fileFallbackDay = extractDayFromTitle(file.name);
                     const allRecords = [];
 
                     wb.SheetNames.forEach(sheetName => {
                         const ws = wb.Sheets[sheetName];
                         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-                        const fallbackGrade = /[1-6]/.test(sheetName) ? normalizeGradeName(sheetName) : 'ชั้นมัธยมศึกษาปีที่ 1';
-                        const recs = parseSheetRowsToItems(rows, fallbackGrade);
+
+                        // ขยายค่าในเซลล์ที่ผสาน (Merged cells) ให้ครบทุกแถว
+                        if (ws['!merges'] && Array.isArray(ws['!merges'])) {
+                            ws['!merges'].forEach(merge => {
+                                const val = rows[merge.s.r] ? rows[merge.s.r][merge.s.c] : '';
+                                for (let r = merge.s.r; r <= merge.e.r; r++) {
+                                    if (!rows[r]) continue;
+                                    for (let c = merge.s.c; c <= merge.e.c; c++) {
+                                        if (rows[r][c] === '' || rows[r][c] === undefined || rows[r][c] === null) {
+                                            rows[r][c] = val;
+                                        }
+                                    }
+                                }
+                            });
+                        }
+
+                        const fallbackGrade = extractGradeFromTitle(sheetName) || fileFallbackGrade || 'ชั้นมัธยมศึกษาปีที่ 1';
+                        const fallbackDay = extractDayFromTitle(sheetName) || fileFallbackDay || 'วันสอบที่ 1';
+                        const recs = parseSheetRowsToItems(rows, fallbackGrade, fallbackDay);
                         allRecords.push(...recs);
                     });
 
@@ -1711,24 +1998,40 @@
                             gradeMap.set(rec.grade, { grade: rec.grade, roomsSet: new Set(), dayMap: new Map() });
                         }
                         const gEntry = gradeMap.get(rec.grade);
-                        if (rec.room) {
-                            rec.room.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(rm => gEntry.roomsSet.add(rm));
-                        }
+                        const recRooms = Array.isArray(rec.rooms) ? rec.rooms : [];
+                        recRooms.forEach(rm => gEntry.roomsSet.add(rm));
+
                         if (!gEntry.dayMap.has(rec.day)) {
                             gEntry.dayMap.set(rec.day, { dateTitle: rec.day, items: [] });
                         }
                         const dayObj = gEntry.dayMap.get(rec.day);
-                        // ป้องกันการซ้ำรายวิชาเมื่อแยกห้องในไฟล์ Excel
-                        const dup = dayObj.items.some(it =>
-                            it.time === rec.time && it.code === rec.code && it.subject === rec.subject && it.teacher === rec.teacher
+
+                        // หากเวลา รหัสวิชา รายวิชา และครูผู้สอนเหมือนกัน ให้รวมรายชื่อห้องไว้ในรายการเดียว ไม่ทับหรือทิ้งห้อง
+                        const existing = dayObj.items.find(it =>
+                            it.isBreak === rec.isBreak &&
+                            it.time === rec.time &&
+                            it.code === rec.code &&
+                            it.subject === rec.subject &&
+                            it.teacher === rec.teacher
                         );
-                        if (!dup) {
+
+                        if (existing) {
+                            if (!rec.isBreak) {
+                                if (recRooms.length === 0 || !existing.room) {
+                                    existing.room = '';
+                                } else {
+                                    const gNum = extractGradeNumber(rec.grade);
+                                    const merged = sortRoomsNaturally([...expandRoomList(existing.room, gNum), ...recRooms]);
+                                    existing.room = merged.join(', ');
+                                }
+                            }
+                        } else {
                             dayObj.items.push({
                                 time: rec.time,
                                 code: rec.code,
                                 subject: rec.subject,
                                 teacher: rec.teacher,
-                                room: '',
+                                room: rec.isBreak ? '' : sortRoomsNaturally(recRooms).join(', '),
                                 isBreak: rec.isBreak
                             });
                         }
@@ -1736,7 +2039,9 @@
 
                     const newData = Array.from(gradeMap.values()).map(g => {
                         const num = extractGradeNumber(g.grade);
-                        const rooms = g.roomsSet.size > 0 ? Array.from(g.roomsSet) : [`ม.${num}/1`, `ม.${num}/2`, `ม.${num}/3`];
+                        const rooms = g.roomsSet.size > 0
+                            ? sortRoomsNaturally(Array.from(g.roomsSet))
+                            : [`ม.${num}/1`, `ม.${num}/2`, `ม.${num}/3`];
                         const sortedDays = Array.from(g.dayMap.values())
                             .map((d, idx) => ({
                                 dateTitle: d.dateTitle,
@@ -1758,15 +2063,17 @@
                     state.data = newData;
                     state.editGradeIdx = 0;
                     state.editDayIdx = 0;
+                    state.editRoomFilter = 'ALL';
                     state.filterGrade = 'ALL';
                     state.filterDay = 'ALL';
                     state.filterRoom = 'ALL';
                     saveLocalCache();
                     renderAll();
-                    showToast(`นำเข้าและเรียงตามวันเวลาพร้อมแยกพักกลางวันแล้ว (${newData.length} ระดับชั้น)`, 'success');
+                    const totalRooms = newData.reduce((s, g) => s + (g.rooms ? g.rooms.length : 0), 0);
+                    showToast(`นำเข้าและแยกวิชาตามห้องเรียนพร้อมเรียงเวลาแล้ว (${newData.length} ชั้น • ${totalRooms} ห้อง)`, 'success');
                 } catch (err) {
                     console.error(err);
-                    showToast('อ่านไฟล์ Excel ไม่สำเร็จ กรุณาตรวจสอบรูปแบบไฟล์', 'error');
+                    showToast('อ่านไฟล์ Excel/CSV ไม่สำเร็จ กรุณาตรวจสอบรูปแบบไฟล์', 'error');
                 } finally {
                     event.target.value = '';
                 }
@@ -1868,6 +2175,7 @@
         function onEditGradeChange() {
             state.editGradeIdx = parseInt(document.getElementById('edit-grade-select').value, 10) || 0;
             state.editDayIdx = 0;
+            state.editRoomFilter = 'ALL';
             renderDataEditor();
         }
 
@@ -1876,11 +2184,17 @@
             renderDataEditor();
         }
 
+        function onEditRoomFilterChange(val) {
+            state.editRoomFilter = val || 'ALL';
+            renderDataEditor();
+        }
+
         function updateCurrentGradeRooms(val) {
             const gObj = state.data[state.editGradeIdx];
             if (!gObj) return;
             gObj.rooms = val.split(/[,，]/).map(s => s.trim()).filter(Boolean);
             saveLocalCache();
+            renderDataEditor();
             renderFilters();
             renderPreview();
         }
@@ -1910,9 +2224,10 @@
         function addSubjectRow(isBreak) {
             const dObj = state.data[state.editGradeIdx]?.days[state.editDayIdx];
             if (!dObj) return;
+            const defaultRoom = (!isBreak && state.editRoomFilter && state.editRoomFilter !== 'ALL') ? state.editRoomFilter : '';
             dObj.items.push(isBreak
-                ? { time: '11.50 - 12.50', code: '', subject: 'พักรับประทานอาหารกลางวัน', teacher: '', room: '', isBreak: true }
-                : { time: '14.00 - 15.00', code: '', subject: 'รายวิชาใหม่', teacher: '', room: '', isBreak: false }
+                ? { time: state.config.defaultBreakTime || '11.50 - 12.50', code: '', subject: state.config.defaultBreakLabel || 'พักรับประทานอาหารกลางวัน', teacher: '', room: '', isBreak: true }
+                : { time: '14.00 - 15.00', code: '', subject: 'รายวิชาใหม่', teacher: '', room: defaultRoom, isBreak: false }
             );
             saveLocalCache();
             renderDataEditor();
@@ -1973,9 +2288,23 @@
         }
 
         function moveSubjectRow(idx, direction) {
-            const dObj = state.data[state.editGradeIdx]?.days[state.editDayIdx];
+            const gObj = state.data[state.editGradeIdx];
+            const dObj = gObj?.days[state.editDayIdx];
             if (!dObj || !Array.isArray(dObj.items)) return;
-            const targetIdx = idx + direction;
+
+            let targetIdx = idx + direction;
+            if (state.editRoomFilter && state.editRoomFilter !== 'ALL') {
+                const gNum = extractGradeNumber(gObj.grade);
+                const visibleIndices = dObj.items
+                    .map((it, i) => ({ it, i }))
+                    .filter(({ it }) => it.isBreak ? (!it.room || itemMatchesRoom(it, state.editRoomFilter, gNum)) : itemMatchesRoom(it, state.editRoomFilter, gNum))
+                    .map(x => x.i);
+                const pos = visibleIndices.indexOf(idx);
+                const nextPos = pos + direction;
+                if (pos === -1 || nextPos < 0 || nextPos >= visibleIndices.length) return;
+                targetIdx = visibleIndices[nextPos];
+            }
+
             if (targetIdx < 0 || targetIdx >= dObj.items.length) return;
             swapOrMoveItems(dObj.items, idx, targetIdx);
             saveLocalCache();
@@ -2141,6 +2470,7 @@
         function renderDataEditor() {
             const gradeSel = document.getElementById('edit-grade-select');
             const daySel = document.getElementById('edit-day-select');
+            const roomFilterSel = document.getElementById('edit-room-filter-select');
             const roomsInp = document.getElementById('edit-grade-rooms-input');
             const dayTitleInp = document.getElementById('edit-day-title-input');
             const listEl = document.getElementById('subject-editor-list');
@@ -2150,6 +2480,7 @@
             if (!state.data || state.data.length === 0) {
                 gradeSel.innerHTML = '<option value="">-- ยังไม่มีข้อมูลระดับชั้น --</option>';
                 daySel.innerHTML = '<option value="">-- ยังไม่มีวันสอบ --</option>';
+                if (roomFilterSel) roomFilterSel.innerHTML = '<option value="ALL">ทุกห้อง (แสดงทั้งหมด)</option>';
                 roomsInp.value = '';
                 dayTitleInp.value = '';
                 countEl.textContent = 'รายวิชา (0 รายการ)';
@@ -2168,7 +2499,19 @@
                 `<option value="${idx}" ${idx === state.editGradeIdx ? 'selected' : ''}>${escapeHtml(g.grade)}</option>`
             ).join('');
 
-            roomsInp.value = (gObj.rooms || []).join(', ');
+            if (document.activeElement !== roomsInp) {
+                roomsInp.value = (gObj.rooms || []).join(', ');
+            }
+
+            const gRooms = gObj.rooms || [];
+            if (state.editRoomFilter !== 'ALL' && !gRooms.includes(state.editRoomFilter)) {
+                state.editRoomFilter = 'ALL';
+            }
+            if (roomFilterSel) {
+                roomFilterSel.innerHTML = '<option value="ALL">ทุกห้อง (แสดงทั้งหมด)</option>' + gRooms.map(r =>
+                    `<option value="${escapeHtml(r)}" ${r === state.editRoomFilter ? 'selected' : ''}>เฉพาะห้อง ${escapeHtml(r)}</option>`
+                ).join('');
+            }
 
             if (!gObj.days || gObj.days.length === 0) {
                 daySel.innerHTML = '<option value="">-- ไม่มีวันสอบ --</option>';
@@ -2186,20 +2529,31 @@
             ).join('');
 
             dayTitleInp.value = dObj.dateTitle || '';
-            countEl.textContent = `รายวิชา (${(dObj.items || []).length} รายการ)`;
 
-            const totalItems = (dObj.items || []).length;
+            const gNum = extractGradeNumber(gObj.grade);
+            const allItemsWithIdx = (dObj.items || []).map((it, idx) => ({ it, idx }));
+            const visibleEntries = state.editRoomFilter === 'ALL'
+                ? allItemsWithIdx
+                : allItemsWithIdx.filter(({ it }) =>
+                    it.isBreak ? (!it.room || itemMatchesRoom(it, state.editRoomFilter, gNum)) : itemMatchesRoom(it, state.editRoomFilter, gNum)
+                );
+
+            countEl.textContent = state.editRoomFilter === 'ALL'
+                ? `รายวิชา (${visibleEntries.length} รายการ)`
+                : `ห้อง ${state.editRoomFilter} (${visibleEntries.length} รายการ)`;
+
+            const totalVisible = visibleEntries.length;
             const moveTip = state.moveMode === 'content' ? 'สลับเฉพาะข้อความวิชา (คงเวลาเดิม)' : 'ย้ายทั้งแถว';
             const hasMultiDays = gObj.days.length > 1;
 
-            listEl.innerHTML = (dObj.items || []).map((it, idx) => {
+            listEl.innerHTML = visibleEntries.map(({ it, idx }, vPos) => {
                 const moveControls = `
                     <div class="flex items-center gap-1">
                         <span class="cursor-grab text-slate-400 hover:text-indigo-500 px-1" title="ลากเพื่อสลับตำแหน่ง"><i class="fa-solid fa-grip-vertical"></i></span>
-                        <button onclick="moveSubjectRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 disabled:opacity-30 text-[10px] transition" title="เลื่อนขึ้น (${moveTip})">
+                        <button onclick="moveSubjectRow(${idx}, -1)" ${vPos === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 disabled:opacity-30 text-[10px] transition" title="เลื่อนขึ้น (${moveTip})">
                             <i class="fa-solid fa-arrow-up"></i>
                         </button>
-                        <button onclick="moveSubjectRow(${idx}, 1)" ${idx === totalItems - 1 ? 'disabled' : ''} class="w-6 h-6 rounded bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 disabled:opacity-30 text-[10px] transition" title="เลื่อนลง (${moveTip})">
+                        <button onclick="moveSubjectRow(${idx}, 1)" ${vPos === totalVisible - 1 ? 'disabled' : ''} class="w-6 h-6 rounded bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 disabled:opacity-30 text-[10px] transition" title="เลื่อนลง (${moveTip})">
                             <i class="fa-solid fa-arrow-down"></i>
                         </button>
                         ${hasMultiDays ? `
@@ -2228,13 +2582,14 @@
                 return `
                     <div draggable="true" ondragstart="onRowDragStart(event, ${idx})" ondragover="onRowDragOver(event)" ondrop="onRowDrop(event, ${idx})" ondragend="onRowDragEnd(event)" class="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1.5 transition">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] font-bold text-indigo-600">รายการที่ ${idx + 1}</span>
+                            <span class="text-[11px] font-bold text-indigo-600">รายการที่ ${vPos + 1}</span>
                             ${moveControls}
                         </div>
                         <div class="grid grid-cols-2 gap-1.5">
                             <input type="text" value="${escapeHtml(it.time || '')}" oninput="updateSubjectField(${idx}, 'time', this.value)" placeholder="เวลาสอบ เช่น 08.30 - 09.30" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
                             <input type="text" value="${escapeHtml(it.code || '')}" oninput="updateSubjectField(${idx}, 'code', this.value)" placeholder="รหัสวิชา" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
                         </div>
+                        <input type="text" value="${escapeHtml(it.room || '')}" oninput="updateSubjectField(${idx}, 'room', this.value)" placeholder="ห้องเรียน เช่น ม.1/1, ม.1/2 (เว้นว่าง = ทุกห้อง)" class="w-full rounded-lg border border-indigo-200 bg-indigo-50/40 px-2 py-1 text-xs text-indigo-900 focus:bg-white">
                         <input type="text" value="${escapeHtml(it.subject || '')}" oninput="updateSubjectField(${idx}, 'subject', this.value)" placeholder="ชื่อรายวิชา" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs">
                         <input type="text" value="${escapeHtml(it.teacher || '')}" oninput="updateSubjectField(${idx}, 'teacher', this.value)" placeholder="ครูผู้สอน" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs">
                     </div>`;
@@ -3117,10 +3472,14 @@
 
             let seqNum = 0;
             const dotLine = c.showSignDots ? '<div style="border-bottom:1px dotted #64748b; width:88%; margin:12px auto 0 auto;"></div>' : '';
+            const gradeNum = extractGradeNumber(gradeObj.grade);
+            const displayItems = roomLabel
+                ? getItemsForRoom(dayObj.items, roomLabel, gradeNum)
+                : sortItemsByTime(dayObj.items || []);
 
             const tbodyHtml = `
                 <tbody>
-                    ${(dayObj.items || []).map(item => {
+                    ${displayItems.map(item => {
                         if (item.isBreak) {
                             return `
                                 <tr class="break-row">
@@ -3136,7 +3495,7 @@
                                     const tdStyle = `padding:${layout.rowPadding}px ${layout.cellPadX}px; font-size:${c.tableFontSize}px;`;
                                     if (col.key === 'seq') return `<td style="${tdStyle} text-align:center;">${seqNum}</td>`;
                                     if (col.key === 'time') return `<td class="time-cell" style="${tdStyle} text-align:center;">${escapeHtml(item.time || '')}</td>`;
-                                    if (col.key === 'room') return `<td style="${tdStyle} text-align:center;">${escapeHtml(item.room || roomLabel || '')}</td>`;
+                                    if (col.key === 'room') return `<td style="${tdStyle} text-align:center;">${escapeHtml(roomLabel || item.room || '')}</td>`;
                                     if (col.key === 'code') return `<td style="${tdStyle} text-align:center;">${escapeHtml(item.code || '')}</td>`;
                                     if (col.key === 'subject') return `<td style="${tdStyle} text-align:left;">${escapeHtml(item.subject || '')}</td>`;
                                     if (col.key === 'teacher') return `<td class="teacher-cell" style="${tdStyle} text-align:left;">${escapeHtml(item.teacher || '')}</td>`;
